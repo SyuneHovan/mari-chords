@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
-import { LeafBranch, Petals } from "../components/ornaments";
+import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { readRecent, useFavourites } from "../hooks/useLocal";
 
 const norm = (s = "") => s.toLocaleLowerCase();
@@ -73,7 +73,7 @@ export const List = () => {
       <header className="list-head">
         <div className="list-title">
           <div>
-            <h1 className="logo">Կիթառյօք<span className="logo-deg">°</span></h1>
+            <h1 className="logo">Կիթառյօք<span className="logo-deg"><span className="sr">°</span><Spiral color="#242424" width={16} /></span></h1>
             <p className="tagline">երգեր եւ ակորդներ{songs ? ` · ${songs.length}` : ""}</p>
           </div>
         </div>
@@ -95,7 +95,7 @@ export const List = () => {
 
       {recent.length > 0 && !query && !filter && (
         <section className="recent">
-          <p className="caps">Վերջերս բացուած</p>
+          <p className="caps with-spiral"><Spiral width={18} />Վերջերս բացուած</p>
           <div className="recent-row">
             {recent.map((s) => (
               <Link key={s.id} to={`/song/${s.id}`} className="recent-card" style={{ "--i": recent.indexOf(s) }}>
@@ -110,11 +110,13 @@ export const List = () => {
       {!songs && <Loader />}
       {songs && shown.length === 0 && (
         <div className="empty">
-          <LeafBranch className="empty-leaf" />
+          <GuitarLine className="empty-guitar" width={12} />
           <p>{filter === "fav" ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
         </div>
       )}
 
+      <Spiral className="bg-spiral bg-spiral-1" width={6} />
+      <Spiral className="bg-spiral bg-spiral-2" width={8} />
       <ul className="songs">
         {shown.map((s, i) => (
           <li key={s.id} style={{ "--i": Math.min(i, 10) }}>

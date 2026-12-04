@@ -29,3 +29,24 @@ export const Petals = ({ className = "", color = "#8C5B3B" }) => (
     ))}
   </svg>
 );
+
+// The spiral from the guitar's head in the logo.
+const SPIRAL =
+  "M312 190 C278 196 254 222 256 254 C258 286 290 302 322 296 C350 288 360 256 346 234 C334 216 306 214 294 232 C284 248 296 268 314 264 C326 260 326 246 318 244";
+
+export const Spiral = ({ className = "", color = "currentColor", width = 10, style }) => (
+  <svg className={`ornament spiral ${className}`} viewBox="244 180 124 126" style={style} aria-hidden="true">
+    <path d={SPIRAL} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" pathLength="1" />
+  </svg>
+);
+
+// The whole guitar line from the logo.
+const GUITAR =
+  "M262 0 V178 C262 192 240 196 222 210 C196 230 192 268 212 290 C222 300 238 304 240 312 C210 340 174 380 172 440 C170 520 240 572 320 572 C410 572 468 520 468 452 C468 400 430 360 380 340 C376 332 384 326 392 318 C412 294 418 250 400 220 C382 192 346 186 312 190 " +
+  SPIRAL.slice(SPIRAL.indexOf("C"));
+
+export const GuitarLine = ({ className = "", color = "currentColor", width = 10 }) => (
+  <svg className={`ornament guitar-line ${className}`} viewBox="150 -10 340 600" aria-hidden="true">
+    <path d={GUITAR} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+  </svg>
+);

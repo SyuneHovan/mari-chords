@@ -105,12 +105,10 @@ button:disabled { opacity: .35; cursor: default; }
   text-shadow: 2px 3px 8px rgba(36, 36, 36, .18);
   animation: rise .5s ease both;
 }
-// The degree sign, drawn as a ring: the font's own one is too small.
-.logo-deg {
-  display: inline-block; position: relative; top: -.52em; margin-left: .06em;
-  width: .26em; height: .26em; border: .075em solid var(--charcoal); border-radius: 50%;
-  font-size: inherit; color: transparent; overflow: hidden; line-height: 0;
-}
+// The degree sign is the logo's spiral.
+.logo-deg { display: inline-block; position: relative; top: -.52em; width: .36em; height: .36em; margin-left: .06em; }
+.logo-deg .spiral { width: 100%; height: 100%; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tagline {
   margin: 8px 0 0 2px; font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; opacity: .9;
   animation: rise .5s .08s ease both;
@@ -349,10 +347,9 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 
 // ── Loader, toasts, dialogs ──────────────────────────────────
 .loader {
-  position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 5px; height: 36px; margin: 60px auto;
-  span { width: 5px; height: 100%; border-radius: 3px; background: var(--cream); transform-origin: bottom; animation: bars 1s ease-in-out infinite; }
-  span:nth-child(2) { animation-delay: .1s; } span:nth-child(3) { animation-delay: .2s; }
-  span:nth-child(4) { animation-delay: .3s; } span:nth-child(5) { animation-delay: .4s; }
+  position: relative; display: flex; justify-content: center; margin: 50px auto;
+  .guitar-line { width: 46px; height: 80px; }
+  path { stroke-dasharray: 1; animation: draw-loop 2.2s ease-in-out infinite; }
 }
 
 .Toastify__toast { font-family: Mont, sans-serif; border-radius: 8px; }
@@ -410,7 +407,6 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 
 .song-card { position: relative; overflow: hidden; }
 .card-petals { position: absolute; top: 4px; right: 64px; width: 64px; opacity: .9; }
-.song-end { width: 46px; margin: 26px auto 0; }
 
 .edit-petals { position: absolute; top: 74px; left: 84px; width: 74px; }
 .edit-leaf { width: 52px; align-self: flex-end; margin-top: 24px; opacity: .9; }
@@ -422,7 +418,7 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 .chord-chip { animation: pop .3s ease both; animation-delay: calc(var(--i, 0) * 45ms + .15s); }
 .diagram circle { transform-box: fill-box; transform-origin: center; animation: pop .3s ease both; }
 .lyrics-line { animation: rise .45s ease both; animation-delay: calc(var(--l, 0) * 35ms + .1s); }
-.logo-deg { animation: wobble 4s ease-in-out 1s infinite; }
+.logo-deg .spiral { animation: spin 9s linear infinite; }
 .add-button svg { animation: breathe 3.5s ease-in-out infinite; }
 .song-thumb { transition: transform .25s; }
 .song-row:hover .song-thumb { transform: rotate(-4deg) scale(1.05); }
@@ -440,3 +436,37 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 @keyframes sway-flip { 0%, 100% { transform: scaleX(-1) rotate(-4deg); } 50% { transform: scaleX(-1) rotate(5deg); } }
 @keyframes wobble { 0%, 80%, 100% { transform: none; } 88% { transform: translateY(-3px); } 94% { transform: translateY(1px); } }
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: rotate(90deg) scale(.92); } }
+
+// ── The guitar's spiral, all around ──────────────────────────
+.spiral path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 1.4s ease-out both; }
+.spiral { transform-origin: 54% 52%; }
+
+.with-spiral { display: flex; align-items: center; gap: 6px; .spiral { width: 14px; height: 14px; color: var(--cream); animation: spin 12s linear infinite; } }
+
+.bg-spiral { position: absolute; color: var(--cream); opacity: .14; z-index: 0; animation: spin 40s linear infinite; }
+.bg-spiral-1 { width: 220px; right: -70px; top: 420px; }
+.bg-spiral-2 { width: 140px; left: -50px; top: 760px; animation-direction: reverse; }
+.edit-bg-spiral { width: 200px; right: -60px; bottom: 40px; position: fixed; }
+.songs, .recent, .list-head, .edit-body > * { position: relative; z-index: 1; }
+
+.song-row { position: relative; }
+
+.empty-guitar { width: 46px; height: 80px; margin: 0 auto 12px; color: var(--cream); path { stroke-dasharray: 1; animation: draw 1.6s ease-out both; } }
+
+.lyrics-gap { height: 1.4em; display: flex; align-items: center; justify-content: center; .spiral { width: 16px; color: var(--sage); opacity: .8; animation: spin 18s linear infinite; } }
+.song-end { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin: 30px auto 0;
+  .leaf-branch { width: 44px; } .spiral { width: 18px; margin-bottom: 8px; } .flip { transform: scaleX(-1); }
+}
+.chips-hint { display: inline-flex; align-items: center; gap: 6px; .spiral { width: 13px; color: var(--clay); animation: spin 10s linear infinite; } }
+.card-spiral { position: absolute; right: -14px; bottom: -18px; width: 58px; opacity: .22; animation: spin 30s linear infinite; }
+
+.edit-end { display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; margin-top: 24px;
+  .leaf-branch { width: 48px; } .spiral { width: 20px; color: var(--cream); margin-bottom: 10px; animation: spin 16s linear infinite; }
+}
+.keys { position: fixed; overflow: hidden; }
+.keys-spiral { position: absolute !important; right: -24px; top: -26px; width: 90px !important; opacity: .12; animation: spin 25s linear infinite; pointer-events: none; }
+.keys > *:not(.keys-spiral) { position: relative; }
+
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes draw-loop { 0% { stroke-dashoffset: 1; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes spin { to { transform: rotate(360deg); } }

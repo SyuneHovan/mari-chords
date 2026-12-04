@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import { ChordDiagram } from "../components/ChordDiagram";
 import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
-import { LeafBranch, Petals } from "../components/ornaments";
+import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { rememberRecent, useFavourites, useLocal } from "../hooks/useLocal";
 import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
@@ -125,6 +125,7 @@ function SongPage({ id }) {
         <>
           <div className="song-card">
             <Petals className="card-petals" />
+            <Spiral className="card-spiral" color="#B46E4C" width={14} />
             <SongThumb size={46} />
             <div className="song-card-text">
               <h1>{song.name}</h1>
@@ -140,7 +141,7 @@ function SongPage({ id }) {
                   {t(c)}
                 </button>
               ))}
-              {!diagram && <span className="chips-hint">սեղմիր՝ մատների դիրք</span>}
+              {!diagram && <span className="chips-hint"><Spiral width={16} />սեղմիր՝ մատների դիրք</span>}
             </div>
           )}
           {diagram && (
@@ -152,7 +153,7 @@ function SongPage({ id }) {
 
           <div className="lyrics">
             {song.lyrics.map((line, l) => {
-              if (!line.length) return <div key={l} className="lyrics-gap" />;
+              if (!line.length) return <div key={l} className="lyrics-gap"><Spiral width={14} /></div>;
               const hasChords = line.some((w) => w.chords.length);
               return (
                 <div key={l} className="lyrics-line" style={{ "--l": Math.min(l, 24) }}>
@@ -165,7 +166,11 @@ function SongPage({ id }) {
                 </div>
               );
             })}
-            <LeafBranch className="song-end" color="#64826A" />
+            <div className="song-end">
+              <Spiral width={12} color="#64826A" />
+              <LeafBranch color="#64826A" />
+              <Spiral width={12} color="#64826A" className="flip" />
+            </div>
           </div>
 
           <div className="player">

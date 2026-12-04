@@ -4,7 +4,7 @@ import { Input, Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon } from "../components/icons";
 import { Loader } from "../components/Loader";
-import { LeafBranch, Petals } from "../components/ornaments";
+import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { adminFetch } from "../lib/adminFetch";
 import { chordsInSong, isChord, joinChord, parseSongText, songToText, splitChord } from "../lib/chords";
@@ -234,7 +234,7 @@ export const AddSong = () => {
           <datalist id="authors">{authors.map((a) => <option key={a} value={a} />)}</datalist>
 
           <div className="kinds">
-            <span className="caps">Տեսակ</span>
+            <span className="caps with-spiral"><Spiral width={18} />Տեսակ</span>
             {kinds.map((k) => (
               <button key={k} className={`chip ${category === k ? "on" : ""}`} onClick={() => setCategory(category === k ? "" : k)}>{k}</button>
             ))}
@@ -294,12 +294,17 @@ export const AddSong = () => {
           )}
 
           {editing && <button className="link-btn danger" onClick={remove}>Ջնջել երգը</button>}
-          <LeafBranch className="edit-leaf" />
+          <div className="edit-end">
+            <Spiral width={12} />
+            <LeafBranch />
+          </div>
+          <Spiral className="bg-spiral edit-bg-spiral" width={6} />
         </div>
       )}
 
       {active && word && (
         <div className="keys" role="group" aria-label="Ակորդ">
+          <Spiral className="keys-spiral" color="#D9946F" width={10} />
           <div className="keys-head">
             <span className="keys-word">
               «{word.word || "…"}»՝
