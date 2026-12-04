@@ -7,14 +7,28 @@
 //   2. Chords in brackets right before a word:  [Am]They say [C]home
 
 const CHORD =
-  /^\(?[A-H][#b]?(?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?\d*(?:(?:maj|sus|add|dim|aug|b|#|\+|-)?\d+)*\+?(?:\/[A-H][#b]?)?\)?$/;
-const FILLER = /^(?:\||\/|-+|x\d+|\(x\d+\)|×\d+|N\.?C\.?|\.\.\.|:|\|\||%)$/i;
+  /^\(?[A-H][#b]?(?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?\d*(?:(?:maj|sus|add|dim|aug|b|#|\+|-)?\d+)*\+?(?:\((?:[b#+-]?\d+|add\d+|sus\d?)\))?(?:\/[A-H][#b]?)?\)?$/;
+const FILLER = /^(?:[.․…]+|\||\/+|-+|–|x\d+|\d+x|\(x?\d+x?\)|×\d+|\d+×|\d+|X|N\.?C\.?|\.+|:|\|\||%)$/i;
+// Words that may stand among chords: "Am intro", "D E F main riff".
+const CHORD_WORDS = /^(?:intro|outro|riff|main|solo|bridge|coda|end|проигрыш|вступление|соло|ինտրո|ռիֆ|սոլո|կոդա)[:։]?$/i;
+const LABEL = /^([^\s:\d][^\s:]{0,19})[:։]$/; // "Intro:", "Կրկներգ:"
 
 export const isChord = (token) => CHORD.test(token);
 
-export function isChordLine(line) {
-  const tokens = line.trim().split(/\s+/).filter(Boolean);
-  return tokens.some(isChord) && tokens.every((t) => isChord(t) || FILLER.test(t));
+// A chord as people write it in chats: "Am.", "C։", "....H7" (dots used as spacing).
+// Returns the chord and how far into the token it starts, or null.
+function chordToken(token) {
+  const lead = /^[.,·…․]+/.exec(token);
+  const off = lead ? lead[0].length : 0;
+  let chord = token.slice(off).replace(/[.,;:։․]+$/, '');
+  chord = chord.replace(/^#([A-H])/, '$1#').replace(/^([a-h])([#b])/, (_, n, a) => n.toUpperCase() + a); // "#F", "f#"
+  return chord && isChord(chord) ? { chord, off } : null;
+}
+
+// "Intro:Am" → ["Intro:", "Am"]; other tokens unchanged.
+function splitLabel(token) {
+  const m = /^([^\s:\d][^\s:]{0,19}[:։])(.+)$/.exec(token);
+  return m && chordToken(m[2]) ? [m[1], m[2]] : [token];
 }
 
 // Tokens of a line with the column each starts at.
@@ -22,9 +36,55 @@ function tokensWithColumns(line) {
   const out = [];
   const re = /\S+/g;
   let m;
-  while ((m = re.exec(line))) out.push({ text: m[0], col: m.index });
+  while ((m = re.exec(line))) {
+    const parts = splitLabel(m[0]);
+    out.push({ text: parts[0], col: m.index });
+    if (parts[1]) out.push({ text: parts[1], col: m.index + parts[0].length });
+  }
   return out;
 }
+
+// A line of chords only, perhaps after a label: "Intro: Am B7 Em C." or "Am .... H7 2x".
+function readChordLine(line) {
+  // "E..........Cm": dots used as spacing between two chords.
+  const tokens = tokensWithColumns(line).flatMap((t) => {
+    const parts = t.text.split(/([.․…]{3,})/);
+    if (parts.length < 3) return [t];
+    const out = [];
+    let col = t.col;
+    for (const p of parts) {
+      if (p && !/^[.․…]+$/.test(p)) out.push({ text: p, col });
+      col += p.length;
+    }
+    return out;
+  });
+  if (!tokens.length) return null;
+  let label = '';
+  if (LABEL.test(tokens[0].text) && !chordToken(tokens[0].text)) label = tokens.shift().text;
+  const chords = [];
+  const words = [];
+  for (const t of tokens) {
+    const c = chordToken(t.text);
+    if (c) {
+      chords.push({ text: c.chord, col: t.col + c.off });
+      continue;
+    }
+    // "(Em,C,B,Am)": several chords in one token.
+    const list = t.text.replace(/^\(|\)[.,]?$/g, '').split(',').filter(Boolean);
+    if (list.length > 1 && list.every((x) => chordToken(x))) {
+      list.forEach((x) => chords.push({ text: chordToken(x).chord, col: t.col }));
+    } else if (CHORD_WORDS.test(t.text)) words.push(t.text);
+    else if (!FILLER.test(t.text)) return null;
+  }
+  if (words.length) label = [label, ...words].filter(Boolean).join(' ');
+  return chords.length ? { label, chords } : null;
+}
+
+export const isChordLine = (line) => Boolean(readChordLine(line));
+
+// A line that carries chords in any form: a chord line, or chords among the words.
+export const lineHasChords = (line) =>
+  isChordLine(line) || hasInlineChords(line) || wordLine(line).some((w) => w.chords.length);
 
 // "[Am]They" → { word: "They", chords: ["Am"] }. Brackets that are not chords stay as text.
 function inlineWord(token) {
@@ -40,11 +100,42 @@ function inlineWord(token) {
 const hasInlineChords = (line) =>
   /\[([^\]]+)\]/.test(line) && [...line.matchAll(/\[([^\]]+)\]/g)].some((m) => isChord(m[1].trim()));
 
+// Armenian or Russian words: Latin chord names among them can only be chords.
+const NON_LATIN = /[\u0531-\u058F\u0400-\u04FF]/;
+
+// In Armenian or Russian lines, chord names standing among the words become chords
+// of the word after them (or of the last word, at the end of the line).
+function foldInlineChords(line, words) {
+  if (!NON_LATIN.test(line)) return words;
+  const out = [];
+  let pending = [];
+  for (const w of words) {
+    const c = /^[.,…․#]*[A-Ha-h]/.test(w.word) ? chordToken(w.word) : null;
+    if (c && (/^[A-H#.,…․]/.test(w.word))) {
+      pending.push(...w.chords, c.chord);
+      continue;
+    }
+    out.push({ word: w.word, chords: [...pending, ...w.chords] });
+    pending = [];
+  }
+  if (pending.length) {
+    if (out.length) out[out.length - 1].chords.push(...pending);
+    else out.push({ word: '', chords: pending });
+  }
+  return out;
+}
+
+// A line of words. In Armenian or Russian lines a chord written between the words
+// ("Էս գիշեր Am աշնան գիշեր Dm") belongs to the word after it.
+function wordLine(line) {
+  return foldInlineChords(line, line.trim().split(/\s+/).map(inlineWord));
+}
+
 export function parseSongText(text = '') {
   const lines = text
     .replace(/\r/g, '')
     .replace(/\t/g, '    ')
-    .replace(/ /g, ' ')
+    .replace(/\u00a0/g, ' ')
     .split('\n');
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   while (lines.length && !lines[0].trim()) lines.shift();
@@ -59,10 +150,11 @@ export function parseSongText(text = '') {
       continue;
     }
 
-    if (isChordLine(line)) {
-      const chords = tokensWithColumns(line).filter((t) => isChord(t.text));
+    const chordLine = readChordLine(line);
+    if (chordLine) {
+      const { label, chords } = chordLine;
       const next = lines[i + 1];
-      if (next !== undefined && next.trim() && !isChordLine(next) && !hasInlineChords(next)) {
+      if (!label && next !== undefined && next.trim() && !isChordLine(next) && !hasInlineChords(next)) {
         // Put each chord on the word it stands above.
         const words = tokensWithColumns(next).map((t) => ({ word: t.text, chords: [], col: t.col }));
         for (const c of chords) {
@@ -70,16 +162,16 @@ export function parseSongText(text = '') {
           for (const w of words) if (w.col <= c.col) target = w;
           target.chords.push(c.text);
         }
-        result.push(words.map(({ word, chords }) => ({ word, chords })));
+        result.push(foldInlineChords(next, words.map(({ word, chords }) => ({ word, chords }))));
         i++;
       } else {
-        // A line of chords alone (intro, solo…).
-        result.push([{ word: '', chords: chords.map((c) => c.text) }]);
+        // A line of chords alone (intro, solo…), with its label if it has one.
+        result.push([{ word: label, chords: chords.map((c) => c.text) }]);
       }
       continue;
     }
 
-    result.push(line.trim().split(/\s+/).map(inlineWord));
+    result.push(wordLine(line));
   }
   return result;
 }

@@ -182,6 +182,56 @@ export const AddSong = () => {
       },
     });
 
+  // The file made from the Telegram group's export: songs, sent 20 at a time.
+  const importFile = async (file) => {
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      return toast.error("Ֆայլը JSON չէ");
+    }
+    const songs = Array.isArray(data?.songs) ? data.songs : Array.isArray(data) ? data : null;
+    if (!songs?.length) return toast.error("Ֆայլում երգեր չկան");
+    const ok = await new Promise((resolve) =>
+      Modal.confirm({
+        title: `Ներմուծե՞լ ${songs.length} երգ`,
+        content: "Կայքում արդէն եղած նոյն անուն ու հեղինակով երգերը կը թարմացուեն, մնացածը կ'աւելանան։",
+        className: "modal-addascode",
+        icon: null,
+        okText: "Ներմուծել",
+        cancelText: "Ոչ",
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      })
+    );
+    if (!ok) return;
+    setBusy(true);
+    const progress = toast.info(`Ներմուծուում է… 0 / ${songs.length}`, { autoClose: false });
+    let added = 0;
+    let updated = 0;
+    try {
+      for (let i = 0; i < songs.length; i += 20) {
+        const res = await adminFetch("/api/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ songs: songs.slice(i, i + 20), topics: i === 0 ? data.topics || {} : {} }),
+        });
+        const r = await readJson(res);
+        added += r.added;
+        updated += r.updated;
+        toast.update(progress, { render: `Ներմուծուում է… ${Math.min(i + 20, songs.length)} / ${songs.length}` });
+      }
+      toast.dismiss(progress);
+      toast.success(`Պատրաստ է․ ${added} նոր, ${updated} թարմացուած`);
+      navigate("/");
+    } catch (e) {
+      toast.dismiss(progress);
+      if (e.message !== "Չեղարկուեց") toast.error(`Կանգ առաւ (${added + updated} երգ արուած է)․ ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Several songs at once, as JSON.
   const importJson = async () => {
     let songs;
@@ -271,7 +321,16 @@ export const AddSong = () => {
                 Պատճէնիր երգը ակորդների կայքից՝ ակորդները բառերի վերեւի տողում, կամ գրիր [Am] բառից առաջ։
                 Յետոյ «Ակորդներ»-ում կը տեսնես, թէ ինչպէս են նստել, եւ կ'ուղղես։
               </p>
-              {!editing && <button className="link-btn" onClick={() => setJsonOpen(true)}>Աւելացնել մի քանի երգ JSON-ով</button>}
+              {!editing && (
+                <div className="import-links">
+                  <label className="link-btn">
+                    Ներմուծել ֆայլից (Telegram)
+                    <input type="file" accept=".json,application/json" hidden disabled={busy}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f); }} />
+                  </label>
+                  <button className="link-btn" onClick={() => setJsonOpen(true)}>Աւելացնել մի քանի երգ JSON-ով</button>
+                </div>
+              )}
             </>
           ) : (
             <div className="edit-lyrics">

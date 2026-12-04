@@ -153,7 +153,12 @@ function SongPage({ id }) {
 
           <div className="lyrics">
             {song.lyrics.map((line, l) => {
-              if (!line.length) return <div key={l} className="lyrics-gap"><Spiral width={14} /></div>;
+              if (!line.length) {
+                // A spiral marks a real verse break, not every blank line.
+                let verse = 0;
+                for (let k = l - 1; k >= 0 && song.lyrics[k].length; k--) verse++;
+                return <div key={l} className="lyrics-gap">{verse >= 3 && <Spiral width={14} />}</div>;
+              }
               const hasChords = line.some((w) => w.chords.length);
               return (
                 <div key={l} className="lyrics-line" style={{ "--l": Math.min(l, 24) }}>

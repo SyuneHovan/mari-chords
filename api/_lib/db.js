@@ -48,3 +48,18 @@ export function fail(res, error, message) {
   console.error(message, error?.message || error);
   return res.status(500).json({ error: message });
 }
+
+// Tables the Telegram bot and the import use. Topics and posts saved by the import,
+// before the bot knew the group, carry chat_id 0 and count for any chat.
+let telegramReady = false;
+export async function ensureTelegramTables(db) {
+  if (telegramReady) return;
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS telegram_chat (chat_id BIGINT PRIMARY KEY, title TEXT);
+    CREATE TABLE IF NOT EXISTS telegram_topics (
+      chat_id BIGINT, thread_id BIGINT, name TEXT, PRIMARY KEY (chat_id, thread_id));
+    CREATE TABLE IF NOT EXISTS telegram_posts (
+      chat_id BIGINT, message_id BIGINT, song_id INT, PRIMARY KEY (chat_id, message_id));
+  `);
+  telegramReady = true;
+}

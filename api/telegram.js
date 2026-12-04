@@ -1,21 +1,8 @@
 // Webhook for the Telegram bot. Posts with chords in the group become songs;
 // the forum topic a post is in is the song's author. Editing the post updates the song.
-import { getPool } from './_lib/db.js';
+import { ensureTelegramTables, getPool } from './_lib/db.js';
 import { writeSong } from './_lib/songs.js';
 import { guessKind, parsePost, webhookSecret } from './_lib/telegram.js';
-
-let ready = false;
-async function ensureTables(db) {
-  if (ready) return;
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS telegram_chat (chat_id BIGINT PRIMARY KEY, title TEXT);
-    CREATE TABLE IF NOT EXISTS telegram_topics (
-      chat_id BIGINT, thread_id BIGINT, name TEXT, PRIMARY KEY (chat_id, thread_id));
-    CREATE TABLE IF NOT EXISTS telegram_posts (
-      chat_id BIGINT, message_id BIGINT, song_id INT, PRIMARY KEY (chat_id, message_id));
-  `);
-  ready = true;
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
@@ -31,7 +18,7 @@ export default async function handler(req, res) {
   const db = getPool();
   const client = await db.connect();
   try {
-    await ensureTables(client);
+    await ensureTelegramTables(client);
     const chatId = msg.chat.id;
 
     // The bot serves the first group it hears from, and only that one.
@@ -55,7 +42,10 @@ export default async function handler(req, res) {
 
     let author = null;
     if (thread) {
-      const t = await client.query('SELECT name FROM telegram_topics WHERE chat_id = $1 AND thread_id = $2', [chatId, thread]);
+      const t = await client.query(
+        'SELECT name FROM telegram_topics WHERE chat_id IN ($1, 0) AND thread_id = $2 ORDER BY chat_id = 0 LIMIT 1',
+        [chatId, thread]
+      );
       author = t.rows[0]?.name || null;
     }
 
@@ -64,7 +54,10 @@ export default async function handler(req, res) {
     if (!post) return res.status(200).json({ ok: true, skipped: 'not a song' });
 
     await client.query('BEGIN');
-    const known = await client.query('SELECT song_id FROM telegram_posts WHERE chat_id = $1 AND message_id = $2', [chatId, msg.message_id]);
+    const known = await client.query(
+      'SELECT song_id FROM telegram_posts WHERE chat_id IN ($1, 0) AND message_id = $2 ORDER BY chat_id = 0 LIMIT 1',
+      [chatId, msg.message_id]
+    );
     let songId = known.rows[0]?.song_id ?? null;
     if (!songId) {
       // The same song posted again updates it instead of making a copy.

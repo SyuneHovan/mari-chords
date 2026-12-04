@@ -470,3 +470,5 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes draw-loop { 0% { stroke-dashoffset: 1; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.import-links { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; label.link-btn { cursor: pointer; } }
