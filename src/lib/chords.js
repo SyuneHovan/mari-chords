@@ -159,7 +159,9 @@ export function parseSongText(text = '') {
     if (chordLine) {
       const { label, chords } = chordLine;
       const next = lines[i + 1];
-      if (!label && next !== undefined && next.trim() && !isChordLine(next) && !hasInlineChords(next)) {
+      // A short line ending in ":" ("Комментарий автора:", "Կրկներգ:") is a label, not words to play over.
+      const nextIsLabel = next !== undefined && /[:։]\s*$/.test(next) && next.trim().split(/\s+/).length <= 3;
+      if (!label && next !== undefined && next.trim() && !nextIsLabel && !isChordLine(next) && !hasInlineChords(next)) {
         // Put each chord on the word it stands above.
         const words = tokensWithColumns(next).map((t) => ({ word: t.text, chords: [], col: t.col }));
         for (const c of chords) {
