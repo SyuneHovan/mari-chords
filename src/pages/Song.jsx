@@ -204,30 +204,39 @@ function SongPage({ id }) {
               <path d="M0 30V14C70 -4 120 26 200 14C280 2 330 0 390 12V30Z" />
             </svg>
             <div className="player-body">
-              <div className="player-row">
+              {/* Playing: previous, play, next. */}
+              <div className="transport">
                 <button className="icon-btn" disabled={prevId == null} onClick={() => go(prevId)} aria-label="Նախորդ երգ"><PrevIcon /></button>
                 <button className={`play ${playing ? "on" : ""}`} onClick={() => setPlaying(!playing)} aria-label={playing ? "Կանգնեցնել" : "Ինքնաթերթում"}>
                   {playing ? <PauseIcon /> : <PlayIcon />}
                 </button>
-                <div className="stepper stepper-speed">
-                  <button disabled={speed <= 1} onClick={() => setSpeed(speed - 1)} aria-label="Դանդաղ">−</button>
-                  <span className="stepper-mid">Արագութիւն<b>{speed}</b></span>
-                  <button disabled={speed >= 10} onClick={() => setSpeed(speed + 1)} aria-label="Արագ">+</button>
-                </div>
                 <button className="icon-btn" disabled={nextId == null} onClick={() => go(nextId)} aria-label="Յաջորդ երգ"><NextIcon /></button>
               </div>
-              <div className="player-row">
-                <div className="stepper">
-                  <button onClick={() => shift(-1)} aria-label="Կէս տոն ցած">−</button>
-                  <button className="stepper-mid" onClick={() => setSteps(0)} title="Վերադարձնել">
-                    Տոն<b className={steps ? "changed" : ""}>{fmt(steps)}</b>
-                  </button>
-                  <button onClick={() => shift(1)} aria-label="Կէս տոն վեր">+</button>
+              {/* Settings: three alike steppers, each named above. */}
+              <div className="tuners">
+                <div className="tuner">
+                  <span className="tuner-name">Արագութիւն</span>
+                  <div className="tuner-pill">
+                    <button disabled={speed <= 1} onClick={() => setSpeed(speed - 1)} aria-label="Դանդաղ">−</button>
+                    <b>{speed}</b>
+                    <button disabled={speed >= 10} onClick={() => setSpeed(speed + 1)} aria-label="Արագ">+</button>
+                  </div>
                 </div>
-                <div className="stepper">
-                  <button className="aa-small" disabled={size <= 0} onClick={() => setSize(size - 1)} aria-label="Փոքր տառ">Ա</button>
-                  <span className="stepper-mid">Տառ</span>
-                  <button className="aa-big" disabled={size >= SIZES.length - 1} onClick={() => setSize(size + 1)} aria-label="Մեծ տառ">Ա</button>
+                <div className="tuner">
+                  <span className="tuner-name">Տոն</span>
+                  <div className="tuner-pill">
+                    <button onClick={() => shift(-1)} aria-label="Կէս տոն ցած">−</button>
+                    <b className={steps ? "changed" : ""} onClick={() => setSteps(0)} title="Վերադարձնել">{fmt(steps)}</b>
+                    <button onClick={() => shift(1)} aria-label="Կէս տոն վեր">+</button>
+                  </div>
+                </div>
+                <div className="tuner">
+                  <span className="tuner-name">Տառ</span>
+                  <div className="tuner-pill">
+                    <button disabled={size <= 0} onClick={() => setSize(size - 1)} aria-label="Փոքր տառ">−</button>
+                    <b className="tuner-aa" style={{ fontSize: `${12 + size * 2}px` }}>Ա</b>
+                    <button disabled={size >= SIZES.length - 1} onClick={() => setSize(size + 1)} aria-label="Մեծ տառ">+</button>
+                  </div>
                 </div>
               </div>
             </div>

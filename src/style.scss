@@ -548,7 +548,6 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 }
 
 // ── Speed as a stepper, like key and text size ───────────────
-.stepper-speed { flex: 1; .stepper-mid b { font-weight: 600; } }
 
 // ── Telegram group ───────────────────────────────────────────
 .tg-button {
@@ -577,3 +576,24 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 .tg-card-text { flex: 1; min-width: 0; b { display: block; font-size: 15px; font-weight: 600; } small { display: block; font-size: 12.5px; opacity: .8; line-height: 1.4; margin-top: 2px; } }
 .tg-card-go { flex: none; font-size: 13px; font-weight: 600; color: var(--clay); }
 .tg-card-spiral { position: absolute; right: -18px; bottom: -22px; width: 80px; color: var(--cream); opacity: .08; animation: spin 30s linear infinite; }
+
+// ── The song page's panel: playing on top, three alike settings below ──
+.player-body { gap: 10px !important; padding-top: 0 !important; }
+.transport {
+  display: flex; align-items: center; justify-content: center; gap: 28px;
+  .play { width: 52px; height: 52px; }
+  .icon-btn { width: 40px; height: 40px; }
+}
+.tuners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tuner { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.tuner-name { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; opacity: .85; white-space: nowrap; }
+.tuner-pill {
+  width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between;
+  background: var(--charcoal); border-radius: 19px; padding: 0 4px;
+  button { width: 32px; height: 32px; border-radius: 50%; font-size: 18px; font-weight: 600; line-height: 1;
+    &:active:not(:disabled) { background: var(--charcoal-2); } }
+  b { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; cursor: default; line-height: 1;
+    &.changed { color: var(--clay); cursor: pointer; } }
+}
+.player .player-handle { top: 0; height: 22px; }
+.transport { padding-top: 8px; }
