@@ -26,6 +26,7 @@ function SongPage({ id }) {
   const [steps, setSteps] = useLocal(`kitar-key-${id}`, 0);
   const [size, setSize] = useLocal("kitar-size", 2);
   const [speed, setSpeed] = useLocal("kitar-speed", 4);
+  const [folded, setFolded] = useLocal("kitar-player-folded", false); // the bottom panel tucked away
   const [playing, setPlaying] = useState(false);
   const [diagram, setDiagram] = useState(null);
   const [favs, toggleFav] = useFavourites();
@@ -97,7 +98,7 @@ function SongPage({ id }) {
   const fav = song && favs.includes(song.id);
 
   return (
-    <div className="screen song-screen" style={{ "--lyrics-size": `${SIZES[size] || 19}px` }}>
+    <div className={`screen song-screen ${folded ? "player-folded" : ""}`} style={{ "--lyrics-size": `${SIZES[size] || 19}px` }}>
       <svg className="song-wave" viewBox="0 0 390 200" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0H390V150C320 190 250 140 180 150C110 160 60 200 0 170Z" />
       </svg>
@@ -182,7 +183,17 @@ function SongPage({ id }) {
             </div>
           </div>
 
-          <div className="player">
+          <div className={`player ${folded ? "folded" : ""}`}>
+            <button className={`mini-play ${playing ? "on" : ""}`} onClick={() => setPlaying(!playing)} tabIndex={folded ? 0 : -1}
+              aria-hidden={!folded} aria-label={playing ? "Կանգնեցնել" : "Ինքնաթերթում"}>
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <button className="player-handle" onClick={() => setFolded(!folded)} aria-expanded={!folded}
+              aria-label={folded ? "Բացել կառավարումը" : "Ծալել կառավարումը"}>
+              <svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="#FEF1DE" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M2 2l9 8 9-8" />
+              </svg>
+            </button>
             <svg className="player-wave" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true">
               <path d="M0 30V14C70 -4 120 26 200 14C280 2 330 0 390 12V30Z" />
             </svg>
