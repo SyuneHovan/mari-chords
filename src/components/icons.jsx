@@ -28,8 +28,8 @@ export const SearchIcon = () => (
 );
 
 export const PlusIcon = () => (
-  <svg width="44" height="44" viewBox="0 0 44 44" stroke={CREAM} strokeWidth="2" aria-hidden="true">
-    <path d="M22 2V42M2 22H42" />
+  <svg width="30" height="30" viewBox="0 0 30 30" stroke={CREAM} strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+    <path d="M15 2V28M2 15H28" />
   </svg>
 );
 

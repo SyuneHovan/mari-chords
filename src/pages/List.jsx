@@ -70,8 +70,10 @@ export const List = () => {
 
       <header className="list-head">
         <div className="list-title">
-          <h1>կիթառյօք°</h1>
-          {songs && <span>{songs.length} երգ</span>}
+          <div>
+            <h1 className="logo">կիթառյօք<span className="logo-deg">°</span></h1>
+            <p className="tagline">երգեր եւ ակորդներ{songs ? ` · ${songs.length}` : ""}</p>
+          </div>
         </div>
         <label className="search">
           <SearchIcon />
@@ -126,8 +128,8 @@ export const List = () => {
         ))}
       </ul>
 
-      <svg className="corner-wave" viewBox="0 0 220 150" aria-hidden="true">
-        <path d="M0 0C45 -1 130 4 205 82C220 98 220 120 222 150H0Z" />
+      <svg className="corner-wave" viewBox="0 0 566 373" aria-hidden="true">
+        <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5H0V1Z" />
       </svg>
       <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>
     </div>
