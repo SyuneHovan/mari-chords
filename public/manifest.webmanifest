@@ -5,7 +5,7 @@
   "lang": "hy",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#64826A",
+  "background_color": "#FEF1DE",
   "theme_color": "#64826A",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
