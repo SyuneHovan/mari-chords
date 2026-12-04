@@ -7,6 +7,7 @@ import { Loader } from "../components/Loader";
 import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { adminFetch } from "../lib/adminFetch";
+import { catName, joinCats, splitCats } from "../lib/categories";
 import { chordsInSong, isChord, joinChord, parseSongText, songToText, splitChord } from "../lib/chords";
 
 const ROOTS = ["C", "D", "E", "F", "G", "A", "B"];
@@ -32,7 +33,7 @@ export const AddSong = () => {
   const [loaded, setLoaded] = useState(!editing);
   const [name, setName] = useState("");
   const [author, setAuthor] = useState("");
-  const [category, setCategory] = useState("");
+  const [cats, setCats] = useState([]); // several categories per song
   const [mode, setMode] = useState(editing ? "chords" : "text");
   const [text, setText] = useState("");
   const [lines, setLines] = useState([]);
@@ -52,7 +53,7 @@ export const AddSong = () => {
       .then((s) => {
         setName(s.name || "");
         setAuthor(s.author || "");
-        setCategory(s.category || "");
+        setCats(splitCats(s.category));
         setLines(s.lyrics || []);
         setLoaded(true);
       })
@@ -61,9 +62,10 @@ export const AddSong = () => {
 
   const authors = useMemo(() => [...new Set(all.map((s) => s.author).filter(Boolean))], [all]);
   const kinds = useMemo(() => {
-    const k = [...new Set(all.map((s) => s.category).filter(Boolean))];
-    return category && !k.includes(category) ? [...k, category] : k;
-  }, [all, category]);
+    const k = [...new Set(all.flatMap((s) => splitCats(s.category)))];
+    return [...k, ...cats.filter((c) => !k.includes(c))];
+  }, [all, cats]);
+  const toggleCat = (c) => setCats((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
   const songChords = useMemo(() => chordsInSong(lines).filter(isChord), [lines]);
 
   const switchMode = (next) => {
@@ -147,7 +149,7 @@ export const AddSong = () => {
       const res = await adminFetch("/api/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(editing ? { id: Number(id) } : {}), name, author, category, lyrics }),
+        body: JSON.stringify({ ...(editing ? { id: Number(id) } : {}), name, author, category: joinCats(cats), lyrics }),
       });
       const data = await readJson(res);
       toast.success("Պահպանուեց");
@@ -284,12 +286,14 @@ export const AddSong = () => {
           <datalist id="authors">{authors.map((a) => <option key={a} value={a} />)}</datalist>
 
           <div className="kinds">
-            <span className="caps with-spiral"><Spiral width={18} />Տեսակ</span>
+            <span className="caps with-spiral"><Spiral width={18} />Կատեգորիաներ</span>
             {kinds.map((k) => (
-              <button key={k} className={`chip ${category === k ? "on" : ""}`} onClick={() => setCategory(category === k ? "" : k)}>{k}</button>
+              <button key={k} className={`chip ${cats.includes(k) ? "on" : ""}`} onClick={() => toggleCat(k)} aria-pressed={cats.includes(k)}>
+                {cats.includes(k) && "✓ "}{catName(k)}
+              </button>
             ))}
             {newKind === null ? (
-              <button className="chip chip-dashed" onClick={() => setNewKind("")} aria-label="Նոր տեսակ">+</button>
+              <button className="chip chip-dashed" onClick={() => setNewKind("")} aria-label="Նոր կատեգորիա">+</button>
             ) : (
               <input
                 className="kind-input"
@@ -297,10 +301,13 @@ export const AddSong = () => {
                 value={newKind}
                 placeholder="նոր"
                 onChange={(e) => setNewKind(e.target.value)}
-                onBlur={() => setNewKind(null)}
+                onBlur={() => {
+                  if (newKind.trim()) setCats((list) => [...new Set([...list, ...splitCats(newKind)])]);
+                  setNewKind(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && newKind.trim()) {
-                    setCategory(newKind.trim());
+                    setCats((list) => [...new Set([...list, ...splitCats(newKind)])]);
                     setNewKind(null);
                   }
                   if (e.key === "Escape") setNewKind(null);

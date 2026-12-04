@@ -7,6 +7,7 @@ import { Loader } from "../components/Loader";
 import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { useFavourites, useLocal } from "../hooks/useLocal";
+import { catName, splitCats } from "../lib/categories";
 import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
 
 const SIZES = [15, 17, 19, 21, 24, 27];
@@ -129,6 +130,9 @@ function SongPage({ id }) {
             <div className="song-card-text">
               <h1>{song.name}</h1>
               <p>{song.author}</p>
+              {splitCats(song.category).length > 0 && (
+                <p className="song-cats">{splitCats(song.category).map(catName).join(" · ")}</p>
+              )}
             </div>
             {firstChord(song.lyrics) && <span className="key key-strong">{t(firstChord(song.lyrics))}</span>}
           </div>

@@ -3,6 +3,7 @@
 // making a copy. Topic names are kept so the bot knows the old topics.
 import { cors, ensureTelegramTables, fail, getPool, requireAdmin } from './_lib/db.js';
 import { cleanSong, writeSong } from './_lib/songs.js';
+import { joinCats } from '../src/lib/categories.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -32,11 +33,13 @@ export default async function handler(req, res) {
       const song = cleanSong(raw);
       if (!song.name || !Array.isArray(song.lyrics)) continue;
       const same = await client.query(
-        'SELECT id FROM songs WHERE lower(name) = lower($1) AND author IS NOT DISTINCT FROM $2 LIMIT 1',
+        'SELECT id, category FROM songs WHERE lower(name) = lower($1) AND author IS NOT DISTINCT FROM $2 LIMIT 1',
         [song.name, song.author]
       );
       const id = same.rows[0]?.id ?? null;
-      const savedId = await writeSong(client, { ...song, id });
+      // Categories already on the site are kept and the file's are added.
+      const category = joinCats([same.rows[0]?.category || '', song.category || '']) || null;
+      const savedId = await writeSong(client, { ...song, id, category });
       if (id) updated++;
       else added++;
       const messageId = Number(raw?.telegram?.message_id);

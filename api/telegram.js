@@ -3,6 +3,7 @@
 import { ensureTelegramTables, getPool } from './_lib/db.js';
 import { writeSong } from './_lib/songs.js';
 import { guessKind, parsePost, webhookSecret } from './_lib/telegram.js';
+import { joinCats } from '../src/lib/categories.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
@@ -67,7 +68,11 @@ export default async function handler(req, res) {
       );
       songId = same.rows[0]?.id ?? null;
     }
-    const song = { id: songId, name: post.name, author, category: guessKind(text), lyrics: post.lyrics };
+    // Categories added on the site stay; the post's language is added to them.
+    // An author set on the site stays when the bot cannot tell the topic.
+    const had = songId ? (await client.query('SELECT category, author FROM songs WHERE id = $1', [songId])).rows[0] : null;
+    const category = joinCats([had?.category || '', guessKind(text) || '']) || null;
+    const song = { id: songId, name: post.name, author: author || had?.author || null, category, lyrics: post.lyrics };
     let savedId = await writeSong(client, song);
     if (!savedId) savedId = await writeSong(client, { ...song, id: null }); // the song was deleted on the site
     await client.query(

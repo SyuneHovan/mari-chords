@@ -5,12 +5,10 @@ import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons"
 import { Loader } from "../components/Loader";
 import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useFavourites } from "../hooks/useLocal";
+import { catName, splitCats } from "../lib/categories";
 
 const norm = (s = "") => s.toLocaleLowerCase();
 
-// Kinds are stored as short codes; show them in words.
-const KIND_NAMES = { arm: "Հայերէն", rus: "Ռուսերէն", pop: "Փոփ", eng: "Անգլերէն" };
-const kindName = (k) => KIND_NAMES[k] || k;
 
 function readFilters() {
   try {
@@ -47,9 +45,13 @@ export const List = () => {
 
   // Kinds (language) and favourites narrow the list first; the author row shows
   // only the authors left, with how many songs each has.
-  const kinds = useMemo(() => [...new Set((songs || []).map((s) => s.category).filter(Boolean))], [songs]);
+  const kinds = useMemo(() => {
+    const count = new Map();
+    (songs || []).forEach((s) => splitCats(s.category).forEach((c) => count.set(c, (count.get(c) || 0) + 1)));
+    return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+  }, [songs]);
   const byKind = useMemo(
-    () => (songs || []).filter((s) => (!kind || s.category === kind) && (!fav || favs.includes(s.id))),
+    () => (songs || []).filter((s) => (!kind || splitCats(s.category).includes(kind)) && (!fav || favs.includes(s.id))),
     [songs, kind, fav, favs]
   );
   const authors = useMemo(() => {
@@ -99,7 +101,7 @@ export const List = () => {
             </button>
             {kinds.map((k, i) => (
               <button key={k} style={{ "--i": Math.min(i + 2, 10) }} className={`chip ${kind === k ? "on" : ""}`} onClick={() => set({ kind: kind === k ? "" : k })}>
-                {kindName(k)}
+                {catName(k)}
               </button>
             ))}
           </div>
