@@ -38,6 +38,12 @@ function SongPage({ id }) {
         if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
         setSong(data);
         document.title = `${data.name} · Կիթառյօք°`;
+        // Count the opening once per visit, so reloading does not inflate it.
+        const seen = `kitar-viewed-${data.id}`;
+        if (!sessionStorage.getItem(seen)) {
+          sessionStorage.setItem(seen, "1");
+          fetch(`/api/songs/${data.id}`, { method: "POST" }).catch(() => {});
+        }
       })
       .catch((error) => {
         setFailed(true);

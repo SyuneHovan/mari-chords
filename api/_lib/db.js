@@ -63,3 +63,11 @@ export async function ensureTelegramTables(db) {
   `);
   telegramReady = true;
 }
+
+// How many times each song was opened; only a number per song, nothing about who.
+let viewsReady = false;
+export async function ensureViews(db) {
+  if (viewsReady) return;
+  await db.query('ALTER TABLE songs ADD COLUMN IF NOT EXISTS views INTEGER NOT NULL DEFAULT 0');
+  viewsReady = true;
+}

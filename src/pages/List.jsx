@@ -6,6 +6,7 @@ import { Loader } from "../components/Loader";
 import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useFavourites } from "../hooks/useLocal";
 import { catName, splitCats } from "../lib/categories";
+import { bySongOrder } from "../lib/order";
 
 const norm = (s = "") => s.toLocaleLowerCase();
 
@@ -66,7 +67,9 @@ export const List = () => {
 
   const shown = useMemo(() => {
     const q = norm(query.trim());
-    return byKind.filter((s) => (!author || s.author === author) && (!q || norm(`${s.name} ${s.author || ""}`).includes(q)));
+    return byKind
+      .filter((s) => (!author || s.author === author) && (!q || norm(`${s.name} ${s.author || ""}`).includes(q)))
+      .sort(bySongOrder);
   }, [byKind, query, author]);
 
   // The song page steps through the songs in this order (◀ ▶).

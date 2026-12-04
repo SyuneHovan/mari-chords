@@ -1,11 +1,22 @@
-import { cors, fail, getPool } from '../_lib/db.js';
+import { cors, ensureViews, fail, getPool } from '../_lib/db.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
-
   const id = Number.parseInt(req.query.id, 10);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Երգի id-ն սխալ է' });
+
+  // POST: someone opened the song; count it.
+  if (req.method === 'POST') {
+    try {
+      const db = getPool();
+      await ensureViews(db);
+      await db.query('UPDATE songs SET views = views + 1 WHERE id = $1', [id]);
+      return res.status(204).end();
+    } catch (error) {
+      return fail(res, error, 'Չյաջողուեց');
+    }
+  }
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
 
   try {
     const db = getPool();

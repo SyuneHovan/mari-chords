@@ -1,11 +1,13 @@
-import { cors, fail, getPool } from './_lib/db.js';
+import { cors, ensureViews, fail, getPool } from './_lib/db.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
   try {
-    const { rows } = await getPool().query(
-      `SELECT s.id, s.name, s.author, s.category,
+    const db = getPool();
+    await ensureViews(db);
+    const { rows } = await db.query(
+      `SELECT s.id, s.name, s.author, s.category, s.views,
               (SELECT l.chords[1] FROM lyrics l
                 WHERE l.song_id = s.id AND cardinality(l.chords) > 0
                 ORDER BY l.line_index, l.word_index LIMIT 1) AS key
