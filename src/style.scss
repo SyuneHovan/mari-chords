@@ -96,7 +96,7 @@ button:disabled { opacity: .35; cursor: default; }
 .list-screen { padding-bottom: 130px; }
 .list-blob { position: absolute; top: 0; right: 0; width: min(100%, 520px); height: 170px; fill: var(--terracotta); }
 
-.list-head, .recent, .songs { position: relative; max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+.list-head, .songs { position: relative; max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
 .list-head { padding-top: max(28px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 18px; }
 .list-title { display: flex; justify-content: space-between; align-items: flex-start; }
 .logo {
@@ -124,19 +124,6 @@ button:disabled { opacity: .35; cursor: default; }
   }
 }
 .search-clear { font-size: 24px; line-height: 1; width: 32px; height: 32px; }
-
-.recent { padding-top: 22px; }
-.recent-row { display: flex; gap: 10px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
-.recent-card {
-  flex: 1 0 140px; max-width: 220px;
-  background: var(--cream); color: var(--charcoal);
-  border-radius: 10px; padding: 10px 12px;
-  box-shadow: 3px 4px 10px rgba(0, 0, 0, .15);
-  transition: transform .2s;
-  &:hover { color: var(--charcoal); transform: translateY(-2px); }
-  b { display: block; font-size: 14px; font-weight: 600; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  span { display: block; font-size: 12px; color: #6A4630; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-}
 
 .songs {
   list-style: none; margin: 0 auto; padding-top: 22px;
@@ -417,7 +404,6 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 
 .chips .chip { animation: pop .35s ease both; animation-delay: calc(var(--i, 0) * 40ms + .1s); }
 .chip.on { animation: chip-on .3s ease; }
-.recent-card { animation: rise .4s ease both; animation-delay: calc(var(--i, 0) * 60ms + .1s); }
 .heart[aria-pressed="true"] svg, .icon-btn[aria-pressed="true"] svg { animation: heart-pop .45s ease; }
 .chord-chip { animation: pop .3s ease both; animation-delay: calc(var(--i, 0) * 45ms + .15s); }
 .diagram circle { transform-box: fill-box; transform-origin: center; animation: pop .3s ease both; }
@@ -451,7 +437,7 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 .bg-spiral-1 { width: 220px; right: -70px; top: 420px; }
 .bg-spiral-2 { width: 140px; left: -50px; top: 760px; animation-direction: reverse; }
 .edit-bg-spiral { width: 200px; right: -60px; bottom: 40px; position: fixed; }
-.songs, .recent, .list-head, .edit-body > * { position: relative; z-index: 1; }
+.songs, .list-head, .edit-body > * { position: relative; z-index: 1; }
 
 .song-row { position: relative; }
 

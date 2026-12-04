@@ -37,10 +37,3 @@ export function useFavourites() {
   const toggle = (id) => setFavs((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
   return [favs, toggle];
 }
-
-export function rememberRecent(song) {
-  const list = read('kitar-recent', []).filter((s) => s.id !== song.id);
-  localStorage.setItem('kitar-recent', JSON.stringify([song, ...list].slice(0, 6)));
-}
-
-export const readRecent = () => read('kitar-recent', []);

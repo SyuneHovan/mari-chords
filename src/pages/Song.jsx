@@ -6,7 +6,7 @@ import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon,
 import { Loader } from "../components/Loader";
 import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
-import { rememberRecent, useFavourites, useLocal } from "../hooks/useLocal";
+import { useFavourites, useLocal } from "../hooks/useLocal";
 import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
 
 const SIZES = [15, 17, 19, 21, 24, 27];
@@ -35,7 +35,6 @@ function SongPage({ id }) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
         setSong(data);
-        rememberRecent({ id: data.id, name: data.name, author: data.author });
         document.title = `${data.name} · Կիթառյօք°`;
       })
       .catch((error) => {

@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
 import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
-import { readRecent, useFavourites } from "../hooks/useLocal";
+import { useFavourites } from "../hooks/useLocal";
 
 const norm = (s = "") => s.toLocaleLowerCase();
 
@@ -70,11 +70,6 @@ export const List = () => {
     if (songs) sessionStorage.setItem("kitar-order", JSON.stringify(shown.map((s) => s.id)));
   }, [songs, shown]);
 
-  const recent = useMemo(() => {
-    if (!songs) return [];
-    const byId = new Map(songs.map((s) => [s.id, s]));
-    return readRecent().map((r) => byId.get(r.id)).filter(Boolean).slice(0, 4);
-  }, [songs]);
 
 
   return (
@@ -129,19 +124,6 @@ export const List = () => {
         </div>
       </header>
 
-      {recent.length > 0 && !query && !any && (
-        <section className="recent">
-          <p className="caps with-spiral"><Spiral width={18} />Վերջերս բացուած</p>
-          <div className="recent-row">
-            {recent.map((s) => (
-              <Link key={s.id} to={`/song/${s.id}`} className="recent-card" style={{ "--i": recent.indexOf(s) }}>
-                <b>{s.name}</b>
-                <span>{[s.key, s.author].filter(Boolean).join(" · ")}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
 
       {!songs && <Loader />}
       {songs && shown.length === 0 && (
