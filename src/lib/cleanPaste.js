@@ -30,6 +30,15 @@ export function cleanPastedSong(raw = "") {
       continue;
     }
     if (t && JUNK.some((re) => re.test(t))) continue;
+    // "Fm /* пустой аккорд */": the note goes on its own line, in brackets,
+    // so the chords left on the line are still read as chords.
+    const notes = [...line.matchAll(/\/\*\s*(.*?)\s*\*\//g)].map((m) => m[1]).filter(Boolean);
+    if (notes.length) {
+      const rest = line.replace(/\/\*.*?\*\//g, "").replace(/\s+$/, "");
+      kept.push(`(${notes.join("; ")})`);
+      if (rest.trim()) kept.push(rest);
+      continue;
+    }
     kept.push(line.replace(/\s+$/, ""));
   }
   // At most one blank line in a row, none at the ends.
