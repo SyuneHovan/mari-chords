@@ -104,6 +104,7 @@ export const List = () => {
                 {catName(k)}
               </button>
             ))}
+            <Link to="/categories" className="chip chip-dashed chip-edit" style={{ "--i": Math.min(kinds.length + 2, 10) }} aria-label="Խմբագրել կատեգորիաները">✎</Link>
           </div>
           {authors.length > 0 && (
             <div className="author-filter">

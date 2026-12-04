@@ -6,6 +6,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { Song } from "./pages/Song";
 import { List } from "./pages/List";
 import { AddSong } from "./pages/AddSong";
+import { Categories } from "./pages/Categories";
 
 function ScrollToTop() {
     const { pathname } = useLocation();
@@ -24,6 +25,7 @@ function App() {
                 <Route path="/song/:id" element={<Song />} />
                 <Route path="/AddSong" element={<AddSong key="new" />} />
                 <Route path="/AddSong/:id" element={<AddSong key="edit" />} />
+                <Route path="/categories" element={<Categories />} />
                 <Route path="*" element={<List />} />
             </Routes>
             <ToastContainer

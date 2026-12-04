@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Input, Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon } from "../components/icons";
@@ -286,7 +286,7 @@ export const AddSong = () => {
           <datalist id="authors">{authors.map((a) => <option key={a} value={a} />)}</datalist>
 
           <div className="kinds">
-            <span className="caps with-spiral"><Spiral width={18} />Կատեգորիաներ</span>
+            <Link to="/categories" className="caps with-spiral cats-link" title="Խմբագրել կատեգորիաները"><Spiral width={18} />Կատեգորիաներ ✎</Link>
             {kinds.map((k) => (
               <button key={k} className={`chip ${cats.includes(k) ? "on" : ""}`} onClick={() => toggleCat(k)} aria-pressed={cats.includes(k)}>
                 {cats.includes(k) && "✓ "}{catName(k)}

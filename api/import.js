@@ -4,6 +4,7 @@
 import { cors, ensureTelegramTables, fail, getPool, requireAdmin } from './_lib/db.js';
 import { cleanSong, writeSong } from './_lib/songs.js';
 import { joinCats } from '../src/lib/categories.js';
+import { applyAliases } from './_lib/categories.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
       );
       const id = same.rows[0]?.id ?? null;
       // Categories already on the site are kept and the file's are added.
-      const category = joinCats([same.rows[0]?.category || '', song.category || '']) || null;
+      const category = joinCats([same.rows[0]?.category || '', (await applyAliases(client, song.category || '')) || '']) || null;
       const savedId = await writeSong(client, { ...song, id, category });
       if (id) updated++;
       else added++;
