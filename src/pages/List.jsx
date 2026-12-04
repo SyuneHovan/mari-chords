@@ -8,10 +8,26 @@ import { readRecent, useFavourites } from "../hooks/useLocal";
 
 const norm = (s = "") => s.toLocaleLowerCase();
 
+// Kinds are stored as short codes; show them in words.
+const KIND_NAMES = { arm: "Հայերէն", rus: "Ռուսերէն", pop: "Փոփ", eng: "Անգլերէն" };
+const kindName = (k) => KIND_NAMES[k] || k;
+
+function readFilters() {
+  try {
+    const f = JSON.parse(sessionStorage.getItem("kitar-filters"));
+    return { kind: f?.kind || "", fav: Boolean(f?.fav), author: f?.author || "" };
+  } catch {
+    return { kind: "", fav: false, author: "" };
+  }
+}
+
 export const List = () => {
   const [songs, setSongs] = useState(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState(() => sessionStorage.getItem("kitar-filter") || "");
+  const [filters, setFilters] = useState(readFilters);
+  const { kind, fav, author } = filters;
+  const any = kind || fav || author;
+  const set = (patch) => setFilters((f) => ({ ...f, ...patch }));
   const [favs, toggleFav] = useFavourites();
 
   useEffect(() => {
@@ -27,28 +43,27 @@ export const List = () => {
       });
   }, []);
 
-  useEffect(() => sessionStorage.setItem("kitar-filter", filter), [filter]);
+  useEffect(() => sessionStorage.setItem("kitar-filters", JSON.stringify(filters)), [filters]);
 
-  // Filters: favourites, then kinds (arm, rus, pop…), then authors.
-  const chips = useMemo(() => {
-    const list = songs || [];
-    const kinds = [...new Set(list.map((s) => s.category).filter(Boolean))];
-    const authors = [...new Set(list.map((s) => s.author).filter(Boolean))];
-    return [
-      ...kinds.map((k) => ({ id: "c:" + k, label: k })),
-      ...authors.map((a) => ({ id: "a:" + a, label: a })),
-    ];
-  }, [songs]);
+  // Kinds (language) and favourites narrow the list first; the author row shows
+  // only the authors left, with how many songs each has.
+  const kinds = useMemo(() => [...new Set((songs || []).map((s) => s.category).filter(Boolean))], [songs]);
+  const byKind = useMemo(
+    () => (songs || []).filter((s) => (!kind || s.category === kind) && (!fav || favs.includes(s.id))),
+    [songs, kind, fav, favs]
+  );
+  const authors = useMemo(() => {
+    const count = new Map();
+    byKind.forEach((s) => s.author && count.set(s.author, (count.get(s.author) || 0) + 1));
+    const list = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (author && !count.has(author)) list.unshift([author, 0]);
+    return list;
+  }, [byKind, author]);
 
   const shown = useMemo(() => {
     const q = norm(query.trim());
-    return (songs || []).filter((s) => {
-      if (filter === "fav" && !favs.includes(s.id)) return false;
-      if (filter.startsWith("c:") && s.category !== filter.slice(2)) return false;
-      if (filter.startsWith("a:") && s.author !== filter.slice(2)) return false;
-      return !q || norm(`${s.name} ${s.author || ""}`).includes(q);
-    });
-  }, [songs, query, filter, favs]);
+    return byKind.filter((s) => (!author || s.author === author) && (!q || norm(`${s.name} ${s.author || ""}`).includes(q)));
+  }, [byKind, query, author]);
 
   // The song page steps through the songs in this order (◀ ▶).
   useEffect(() => {
@@ -61,7 +76,6 @@ export const List = () => {
     return readRecent().map((r) => byId.get(r.id)).filter(Boolean).slice(0, 4);
   }, [songs]);
 
-  const pick = (id) => setFilter(filter === id ? "" : id);
 
   return (
     <div className="screen list-screen">
@@ -82,18 +96,40 @@ export const List = () => {
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Երգ կամ հեղինակ…" aria-label="Որոնել" />
           {query && <button className="search-clear" onClick={() => setQuery("")} aria-label="Մաքրել">×</button>}
         </label>
-        <div className="chips">
-          <button style={{ "--i": 0 }} className={`chip ${filter === "" ? "on" : ""}`} onClick={() => setFilter("")}>Բոլորը</button>
-          <button style={{ "--i": 1 }} className={`chip chip-dark ${filter === "fav" ? "on" : ""}`} onClick={() => pick("fav")}>
-            <HeartIcon on size={14} /> Սիրելի
-          </button>
-          {chips.map((c, i) => (
-            <button key={c.id} style={{ "--i": Math.min(i + 2, 10) }} className={`chip ${filter === c.id ? "on" : ""}`} onClick={() => pick(c.id)}>{c.label}</button>
-          ))}
+        <div className="filters">
+          <div className="chips" role="group" aria-label="Տեսակ">
+            <button style={{ "--i": 0 }} className={`chip ${!kind && !fav ? "on" : ""}`} onClick={() => set({ kind: "", fav: false })}>Բոլորը</button>
+            <button style={{ "--i": 1 }} className={`chip chip-dark ${fav ? "on" : ""}`} onClick={() => set({ fav: !fav })} aria-pressed={fav}>
+              <HeartIcon on size={14} /> Սիրելի
+            </button>
+            {kinds.map((k, i) => (
+              <button key={k} style={{ "--i": Math.min(i + 2, 10) }} className={`chip ${kind === k ? "on" : ""}`} onClick={() => set({ kind: kind === k ? "" : k })}>
+                {kindName(k)}
+              </button>
+            ))}
+          </div>
+          {authors.length > 0 && (
+            <div className="author-filter">
+              <p className="caps with-spiral">
+                <Spiral width={18} />Հեղինակներ
+                {author && <button className="clear-author" onClick={() => set({ author: "" })}>բոլորը ×</button>}
+              </p>
+              <div className="chips authors" role="group" aria-label="Հեղինակ">
+                {authors.map(([a, n], i) => (
+                  <button key={a} style={{ "--i": Math.min(i, 10) }} className={`author-chip ${author === a ? "on" : ""}`}
+                    onClick={() => set({ author: author === a ? "" : a })} aria-pressed={author === a}>
+                    <span className="author-initial">{[...a][0]}</span>
+                    {a}
+                    {n > 0 && <small>{n}</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
-      {recent.length > 0 && !query && !filter && (
+      {recent.length > 0 && !query && !any && (
         <section className="recent">
           <p className="caps with-spiral"><Spiral width={18} />Վերջերս բացուած</p>
           <div className="recent-row">
@@ -111,7 +147,7 @@ export const List = () => {
       {songs && shown.length === 0 && (
         <div className="empty">
           <GuitarLine className="empty-guitar" width={12} />
-          <p>{filter === "fav" ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
+          <p>{fav && !byKind.length ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
         </div>
       )}
 
