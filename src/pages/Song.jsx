@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { ChordDiagram } from "../components/ChordDiagram";
 import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
+import { LeafBranch, Petals } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { rememberRecent, useFavourites, useLocal } from "../hooks/useLocal";
 import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
@@ -35,14 +36,14 @@ function SongPage({ id }) {
         if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
         setSong(data);
         rememberRecent({ id: data.id, name: data.name, author: data.author });
-        document.title = `${data.name} · կիթառյօք°`;
+        document.title = `${data.name} · Կիթառյօք°`;
       })
       .catch((error) => {
         setFailed(true);
         toast.error("Երգը չբեռնուեց․ " + error.message);
       });
     return () => {
-      document.title = "կիթառյօք°";
+      document.title = "Կիթառյօք°";
     };
   }, [id]);
 
@@ -123,6 +124,7 @@ function SongPage({ id }) {
       {song && (
         <>
           <div className="song-card">
+            <Petals className="card-petals" />
             <SongThumb size={46} />
             <div className="song-card-text">
               <h1>{song.name}</h1>
@@ -133,8 +135,8 @@ function SongPage({ id }) {
 
           {chords.length > 0 && (
             <div className="chord-chips">
-              {chords.map((c) => (
-                <button key={c} className={`chord-chip ${diagram === c ? "on" : ""}`} onClick={() => setDiagram(diagram === c ? null : c)}>
+              {chords.map((c, i) => (
+                <button key={c} style={{ "--i": Math.min(i, 12) }} className={`chord-chip ${diagram === c ? "on" : ""}`} onClick={() => setDiagram(diagram === c ? null : c)}>
                   {t(c)}
                 </button>
               ))}
@@ -153,7 +155,7 @@ function SongPage({ id }) {
               if (!line.length) return <div key={l} className="lyrics-gap" />;
               const hasChords = line.some((w) => w.chords.length);
               return (
-                <div key={l} className="lyrics-line">
+                <div key={l} className="lyrics-line" style={{ "--l": Math.min(l, 24) }}>
                   {line.map((w, i) => (
                     <span key={i} className="lw">
                       {hasChords && <b className="lw-chords">{w.chords.map(t).join(" ")}</b>}
@@ -163,6 +165,7 @@ function SongPage({ id }) {
                 </div>
               );
             })}
+            <LeafBranch className="song-end" color="#64826A" />
           </div>
 
           <div className="player">

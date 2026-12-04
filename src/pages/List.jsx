@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
+import { LeafBranch, Petals } from "../components/ornaments";
 import { readRecent, useFavourites } from "../hooks/useLocal";
 
 const norm = (s = "") => s.toLocaleLowerCase();
@@ -67,11 +68,12 @@ export const List = () => {
       <svg className="list-blob" viewBox="0 0 390 170" preserveAspectRatio="none" aria-hidden="true">
         <path d="M60 0H390V150C330 170 300 110 230 95C150 78 120 40 60 0Z" />
       </svg>
+      <Petals className="list-petals" />
 
       <header className="list-head">
         <div className="list-title">
           <div>
-            <h1 className="logo">կիթառյօք<span className="logo-deg">°</span></h1>
+            <h1 className="logo">Կիթառյօք<span className="logo-deg">°</span></h1>
             <p className="tagline">երգեր եւ ակորդներ{songs ? ` · ${songs.length}` : ""}</p>
           </div>
         </div>
@@ -81,12 +83,12 @@ export const List = () => {
           {query && <button className="search-clear" onClick={() => setQuery("")} aria-label="Մաքրել">×</button>}
         </label>
         <div className="chips">
-          <button className={`chip ${filter === "" ? "on" : ""}`} onClick={() => setFilter("")}>Բոլորը</button>
-          <button className={`chip chip-dark ${filter === "fav" ? "on" : ""}`} onClick={() => pick("fav")}>
+          <button style={{ "--i": 0 }} className={`chip ${filter === "" ? "on" : ""}`} onClick={() => setFilter("")}>Բոլորը</button>
+          <button style={{ "--i": 1 }} className={`chip chip-dark ${filter === "fav" ? "on" : ""}`} onClick={() => pick("fav")}>
             <HeartIcon on size={14} /> Սիրելի
           </button>
-          {chips.map((c) => (
-            <button key={c.id} className={`chip ${filter === c.id ? "on" : ""}`} onClick={() => pick(c.id)}>{c.label}</button>
+          {chips.map((c, i) => (
+            <button key={c.id} style={{ "--i": Math.min(i + 2, 10) }} className={`chip ${filter === c.id ? "on" : ""}`} onClick={() => pick(c.id)}>{c.label}</button>
           ))}
         </div>
       </header>
@@ -96,7 +98,7 @@ export const List = () => {
           <p className="caps">Վերջերս բացուած</p>
           <div className="recent-row">
             {recent.map((s) => (
-              <Link key={s.id} to={`/song/${s.id}`} className="recent-card">
+              <Link key={s.id} to={`/song/${s.id}`} className="recent-card" style={{ "--i": recent.indexOf(s) }}>
                 <b>{s.name}</b>
                 <span>{[s.key, s.author].filter(Boolean).join(" · ")}</span>
               </Link>
@@ -107,7 +109,10 @@ export const List = () => {
 
       {!songs && <Loader />}
       {songs && shown.length === 0 && (
-        <p className="empty">{filter === "fav" ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
+        <div className="empty">
+          <LeafBranch className="empty-leaf" />
+          <p>{filter === "fav" ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
+        </div>
       )}
 
       <ul className="songs">
@@ -131,6 +136,7 @@ export const List = () => {
       <svg className="corner-wave" viewBox="0 0 566 373" aria-hidden="true">
         <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5H0V1Z" />
       </svg>
+      <LeafBranch className="list-leaf" />
       <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>
     </div>
   );

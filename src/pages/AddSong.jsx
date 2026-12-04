@@ -4,6 +4,7 @@ import { Input, Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon } from "../components/icons";
 import { Loader } from "../components/Loader";
+import { LeafBranch, Petals } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { adminFetch } from "../lib/adminFetch";
 import { chordsInSong, isChord, joinChord, parseSongText, songToText, splitChord } from "../lib/chords";
@@ -214,6 +215,7 @@ export const AddSong = () => {
       <svg className="edit-wave" viewBox="0 0 220 120" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0H222C200 40 170 70 130 88C80 110 40 116 0 120Z" />
       </svg>
+      <Petals className="edit-petals" color="#B46E4C" />
       <div className="top-bar">
         <button className="icon-btn" onClick={goBack} aria-label="Ետ"><BackIcon /></button>
         <button className="save-btn" onClick={save} disabled={busy || !loaded}>
@@ -292,6 +294,7 @@ export const AddSong = () => {
           )}
 
           {editing && <button className="link-btn danger" onClick={remove}>Ջնջել երգը</button>}
+          <LeafBranch className="edit-leaf" />
         </div>
       )}
 
