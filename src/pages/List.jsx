@@ -121,7 +121,7 @@ export const List = () => {
         {shown.map((s, i) => (
           <li key={s.id} style={{ "--i": Math.min(i, 10) }}>
             <Link to={`/song/${s.id}`} className="song-row">
-              <SongThumb />
+              <SongThumb size={50} />
               <span className="song-text">
                 <span className="song-name">{s.name}</span>
                 <span className="song-author">{s.author}</span>
