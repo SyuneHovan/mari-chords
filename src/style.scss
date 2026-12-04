@@ -146,7 +146,7 @@ button:disabled { opacity: .35; cursor: default; }
 .song-author { font-size: 12.5px; margin-top: 2px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .heart { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; transition: transform .2s; &:active { transform: scale(.8); } }
 
-.corner-wave { position: fixed; left: 0; bottom: 0; width: 180px; height: auto; aspect-ratio: 566 / 373; fill: var(--charcoal); z-index: 3; pointer-events: none; }
+.corner-wave { position: fixed; left: 0; bottom: -2px; overflow: visible; width: 180px; height: auto; aspect-ratio: 566 / 373; fill: var(--charcoal); z-index: 3; pointer-events: none; }
 .add-button {
   position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 4;
   width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -208,7 +208,7 @@ button:disabled { opacity: .35; cursor: default; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   animation: slide-up .4s .1s ease both;
 }
-.player-wave { display: block; width: 100%; height: 30px; fill: var(--sage); }
+.player-wave { display: block; width: 100%; height: 31px; margin-bottom: -1px; fill: var(--sage); } // overlaps the panel, so no hairline shows between them
 .player-body {
   background: var(--sage);
   padding: 4px 16px max(18px, env(safe-area-inset-bottom));

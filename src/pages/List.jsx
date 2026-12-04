@@ -157,7 +157,7 @@ export const List = () => {
       </ul>
 
       <svg className="corner-wave" viewBox="0 0 566 373" aria-hidden="true">
-        <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5H0V1Z" />
+        <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5V390H0V1Z" />
       </svg>
       <LeafBranch className="list-leaf" />
       <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>
