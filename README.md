@@ -25,3 +25,11 @@ Hosted on Vercel; every push deploys (`vercel.json`). Environment variables on V
 | --- | --- |
 | `POSTGRES_URL` | the Neon database |
 | `MARI_ADMIN_KEY` | admin password for saving and deleting songs |
+| `TELEGRAM_BOT_TOKEN` | the Telegram bot's token, from @BotFather |
+
+## Telegram bot
+Posts with chords in the Կիթառյօք group become songs on the site. The group's forum topic
+is the song's author, the post's first line its name. Editing the post updates the song.
+The bot answers only the first group it hears from.
+
+Connect it once, after setting the variables: open `https://<site>/api/telegram-setup?key=<admin password>`.

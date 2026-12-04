@@ -5,9 +5,11 @@ import pg from 'pg';
 let pool;
 export function getPool() {
   if (!pool) {
+    const url = process.env.POSTGRES_URL || '';
     pool = new pg.Pool({
-      connectionString: process.env.POSTGRES_URL,
-      ssl: { rejectUnauthorized: false },
+      connectionString: url,
+      // A local database (for development) has no SSL.
+      ssl: /@(localhost|127\.0\.0\.1)[:/]|sslmode=disable/.test(url) ? false : { rejectUnauthorized: false },
       max: 3,
     });
   }

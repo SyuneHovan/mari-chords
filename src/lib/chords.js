@@ -12,7 +12,7 @@ const FILLER = /^(?:\||\/|-+|x\d+|\(x\d+\)|×\d+|N\.?C\.?|\.\.\.|:|\|\||%)$/i;
 
 export const isChord = (token) => CHORD.test(token);
 
-function isChordLine(line) {
+export function isChordLine(line) {
   const tokens = line.trim().split(/\s+/).filter(Boolean);
   return tokens.some(isChord) && tokens.every((t) => isChord(t) || FILLER.test(t));
 }
