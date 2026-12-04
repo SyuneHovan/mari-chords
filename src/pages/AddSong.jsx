@@ -4,7 +4,7 @@ import { Input, Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon } from "../components/icons";
 import { Loader } from "../components/Loader";
-import { AiChat } from "../components/AiChat";
+import { cleanPastedSong } from "../lib/cleanPaste";
 import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { adminFetch } from "../lib/adminFetch";
@@ -75,6 +75,22 @@ export const AddSong = () => {
     else setText(songToText(lines));
     setActive(null);
     setMode(next);
+  };
+
+  // A song pasted from a chords site: drop the site's buttons, take name and author from its header.
+  const pasteSong = (e) => {
+    const raw = e.clipboardData?.getData("text") || "";
+    if (raw.split("\n").length < 3) return; // a few words: paste as usual
+    e.preventDefault();
+    const clean = cleanPastedSong(raw);
+    const el = e.target;
+    const at = el.selectionStart ?? text.length;
+    const to = el.selectionEnd ?? text.length;
+    setText(text.slice(0, at) + clean.text + text.slice(to));
+    if (clean.name && !name.trim()) setName(clean.name);
+    if (clean.author && !author.trim()) setAuthor(clean.author);
+    const dropped = raw.split("\n").filter((l) => l.trim()).length - clean.text.split("\n").filter((l) => l.trim()).length - (clean.name ? 1 : 0);
+    if (dropped > 0 || clean.name) toast.info(`Մաքրուեց${clean.name ? "․ անունն ու հեղինակը լրացուեցին" : ""}${dropped > 0 ? `, հանուեց ${dropped} աւելորդ տող` : ""}`);
   };
 
   // ── Chord keyboard ──────────────────────────────────────────
@@ -278,21 +294,6 @@ export const AddSong = () => {
 
       {!loaded ? <Loader /> : (
         <div className="edit-body">
-          <AiChat
-            known={{ categories: kinds, authors }}
-            getForm={() => ({ name, author, categories: cats, text: mode === "text" ? text : songToText(lines) })}
-            onSong={(r) => {
-              if (r.name) setName(r.name);
-              if (r.author) setAuthor(r.author);
-              if (Array.isArray(r.categories)) setCats(splitCats(r.categories.join(",")));
-              const lyrics = parseSongText(r.text || "");
-              setLines(lyrics);
-              setText(songToText(lyrics));
-              setActive(null);
-              setMode("chords");
-            }}
-          />
-
           <label className="field-label">Անուն
             <input className="filled" value={name} onChange={(e) => setName(e.target.value)} placeholder="երգի անունը" />
           </label>
@@ -339,7 +340,8 @@ export const AddSong = () => {
 
           {mode === "text" ? (
             <>
-              <textarea className="filled lyrics-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} rows={14} spellCheck={false} />
+              <textarea className="filled lyrics-text" value={text} onChange={(e) => setText(e.target.value)} onPaste={pasteSong}
+                placeholder={EXAMPLE} rows={14} spellCheck={false} />
               <p className="hint">
                 Պատճէնիր երգը ակորդների կայքից՝ ակորդները բառերի վերեւի տողում, կամ գրիր [Am] բառից առաջ։
                 Յետոյ «Ակորդներ»-ում կը տեսնես, թէ ինչպէս են նստել, եւ կ'ուղղես։
