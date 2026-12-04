@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { adminFetch } from "../lib/adminFetch";
 import { Header } from "./Header";
 import WaveIcon from "../../public/svgs/wave";
 import BackIcon from "../../public/svgs/back";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import ChordPalette from "../components/ChordPalette";
+import { chordsInSong, parseSongText, songToText } from "../lib/chords";
 import TextArea from "antd/es/input/TextArea";
 import NextDownIcon from "../../public/svgs/nextDown";
 import DoneIcon from "../../public/svgs/done";
@@ -39,7 +41,28 @@ export const AddSong = () => {
   ]`);
   
   const navigate = useNavigate();
-  
+  const { id } = useParams();
+  const editing = Boolean(id);
+
+  // Editing an existing song: load it into the form.
+  useEffect(() => {
+    if (!id) return;
+    fetch(`/api/songs/${id}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`${data.error || "Error"} (${res.status})`);
+        setName(data.name || "");
+        setAuthor(data.author || "");
+        setCategory(data.category || "");
+        setParsedLines(data.lyrics || []);
+      })
+      .catch((error) =>
+        toast.error("Error loading song: " + error.message, { position: "top-center", autoClose: 3000 })
+      );
+  }, [id]);
+
+  const songChords = useMemo(() => chordsInSong(parsedLines), [parsedLines]);
+
   const handleNavigate = () => {
     navigate(-1);
   };
@@ -52,9 +75,8 @@ export const AddSong = () => {
       });
       return;
     }
-    const lines = lyrics.split("\n").map(line =>
-      line.split(/\s+/).filter(word => word).map(word => ({ word, chords: [] }))
-    );
+    // Text pasted with chords (above the words or in [brackets]) keeps them.
+    const lines = parseSongText(lyrics);
     if (lines.length === 0 || lines.every(line => line.length === 0)) {
       toast.error("No valid words found in lyrics!", {
         position: "top-center",
@@ -66,10 +88,58 @@ export const AddSong = () => {
     setLyrics(""); // Clear the input field after parsing
   };
 
+  const setWordChords = (lineIndex, wordIndex, chords) => {
+    setParsedLines((lines) =>
+      lines.map((line, l) =>
+        l !== lineIndex ? line : line.map((w, i) => (i !== wordIndex ? w : { ...w, chords }))
+      )
+    );
+  };
+
   const handleChordChange = (lineIndex, wordIndex, chords) => {
-    const updatedLines = [...parsedLines];
-    updatedLines[lineIndex][wordIndex].chords = chords.split(",").filter(chord => chord.trim());
-    setParsedLines(updatedLines);
+    setWordChords(lineIndex, wordIndex, chords.split(",").map(c => c.trim()).filter(Boolean));
+  };
+
+  // Tapping a chord in the palette adds it to the chosen word, or removes it if it is there.
+  const toggleChord = (chord) => {
+    if (!activeWord) return;
+    const current = parsedLines[activeWord.lineIndex][activeWord.wordIndex].chords;
+    setWordChords(
+      activeWord.lineIndex,
+      activeWord.wordIndex,
+      current.includes(chord) ? current.filter((c) => c !== chord) : [...current, chord]
+    );
+  };
+
+  // Back from the word view to plain text, to change the words themselves.
+  const handleEditText = () => {
+    setLyrics(songToText(parsedLines));
+    setParsedLines([]);
+    setActiveWord(null);
+  };
+
+  const handleDelete = () => {
+    Modal.confirm({
+      title: `Ջնջե՞լ «${name}» երգը`,
+      className: "modal-addascode",
+      icon: null,
+      okText: "Այո",
+      cancelText: "Ոչ",
+      onOk: async () => {
+        try {
+          const response = await adminFetch(`/api/delete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: Number(id) }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(`${data.error || "Error"} (${response.status})`);
+          navigate("/", { replace: true });
+        } catch (error) {
+          toast.error("Error deleting song: " + error.message, { position: "top-center", autoClose: 3000 });
+        }
+      },
+    });
   };
   
   const handleSaveSong = async () => {
@@ -97,6 +167,7 @@ export const AddSong = () => {
     }
   
     const songData = {
+      ...(editing ? { id: Number(id) } : {}),
       name,
       author,
       category: category || "uncategorized", // Default category if empty
@@ -115,9 +186,9 @@ export const AddSong = () => {
       });
   
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
         console.error("Save error response:", errorData);
-        throw new Error(errorData.error || "Failed to save the song");
+        throw new Error(`${errorData.error || "Failed to save the song"} (${response.status})`);
       }
   
       const data = await response.json();
@@ -128,7 +199,8 @@ export const AddSong = () => {
       setName("");
       setAuthor("");
       setParsedLines([]);
-      navigate("/");
+      if (editing) navigate(`/song/${id}`, { replace: true });
+      else navigate("/");
     } catch (error) {
       console.error("Error saving song:", error);
       toast.error("Error saving song: " + error.message, {
@@ -164,14 +236,20 @@ export const AddSong = () => {
 
       <WaveIcon className="waveButton" waveClassName="toTop" pos="top left" onClick={handleNavigate} icon={<BackIcon/>}/>
       <div className="add-song">
-        <Button
-          className="small bg-terracotta"
-          id="addAsCodeBtn"
-          onClick={handleOpenModal}
-          type="button"
-        >
-          {"Աւելացնել կոդով {}"}
-        </Button>
+        {editing ? (
+          <Button className="small bg-terracotta" id="addAsCodeBtn" onClick={handleDelete} type="button">
+            Ջնջել երգը
+          </Button>
+        ) : (
+          <Button
+            className="small bg-terracotta"
+            id="addAsCodeBtn"
+            onClick={handleOpenModal}
+            type="button"
+          >
+            {"Աւելացնել կոդով {}"}
+          </Button>
+        )}
   
         {/* Metadata Inputs */}
         <div>
@@ -196,20 +274,22 @@ export const AddSong = () => {
         <br />
   
         {/* Lyrics Input */}
-        <div>
+        {parsedLines.length === 0 && <div>
           <TextArea
             className="filled"
             value={lyrics}
             onChange={e => setLyrics(e.target.value)}
-            placeholder="լրացրու երգի բառերը..."
-            rows={6}
+            placeholder="լրացրու երգի բառերը կամ տեղադրիր երգը ակորդներով..."
+            rows={10}
           />
-          <br />
+          <p className="hint">
+            Կարող ես պատճէնել երգը ակորդների կայքից՝ ակորդները բառերի վերեւի տողում, կամ գրել [Am] բառից առաջ։
+          </p>
           <br />
           <button onClick={handleLyricsSubmit} className="small">
             Կցել ակորդներ
           </button>
-        </div>
+        </div>}
   
         {/* Parsed Lyrics for Chord Assignment */}
         {parsedLines.length > 0 && (
@@ -220,7 +300,7 @@ export const AddSong = () => {
                   {line.map((wordObj, wordIndex) => (
                     <span
                       key={wordIndex}
-                      className="add-word-box"
+                      className={`add-word-box ${activeWord?.lineIndex === lineIndex && activeWord?.wordIndex === wordIndex ? "active" : ""}`}
                       onClick={e => {
                         e.stopPropagation();
                         setActiveWord({ lineIndex, wordIndex });
@@ -248,10 +328,24 @@ export const AddSong = () => {
               ))}
             </div>
 
-            {/* Save Button */}
-            <button  className="small bg-terracotta" onClick={handleSaveSong}>
-              Պահպանել
-            </button>
+            <div className="button-row">
+              <button className="small" onClick={handleEditText}>
+                Փոխել բառերը
+              </button>
+              <button className="small bg-terracotta" onClick={handleSaveSong}>
+                Պահպանել
+              </button>
+            </div>
+
+            {activeWord && parsedLines[activeWord.lineIndex]?.[activeWord.wordIndex] && (
+              <ChordPalette
+                chords={songChords}
+                selected={parsedLines[activeWord.lineIndex][activeWord.wordIndex].chords}
+                onPick={toggleChord}
+                onClear={() => setWordChords(activeWord.lineIndex, activeWord.wordIndex, [])}
+                onDone={() => setActiveWord(null)}
+              />
+            )}
           </>
         )}
       </div>

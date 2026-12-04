@@ -1799,3 +1799,71 @@ button.small,button.small:hover {
       width: 100%
   }
 }
+
+/* Chords already in the song, shown at the bottom while a word is being edited */
+.chord-palette {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3001;
+  background: var(--charcoal);
+  box-shadow: 0 -4px 15px #0000003d;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.chord-palette .catScrollButtonBox {
+  margin: 0;
+  padding: 14px 20px;
+}
+
+.chord-palette .catScrollButtonBox button.small:not(.active) {
+  opacity: .75;
+}
+
+.chord-palette .catScrollButtonBox button.small.active {
+  background-color: var(--terracotta);
+  color: var(--cream);
+}
+
+.word {
+  cursor: pointer;
+}
+
+.add-word-box.active .add-word {
+  border-bottom: 2px solid var(--terracotta);
+}
+
+.add-song .button-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 10px 0 30px;
+}
+
+.add-song .hint {
+  color: var(--cream);
+  opacity: .8;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* Wave button in the top right corner (edit) */
+.waveCont.top.right {
+  left: auto;
+  width: 60%;
+  max-width: 220px;
+}
+
+.waveCont.right .waveDiv {
+  width: 100%;
+  max-width: none;
+}
+
+.waveCont.right .waveButton {
+  margin-left: auto;
+}
+
+.waveCont.right .wave {
+  width: 100%;
+}

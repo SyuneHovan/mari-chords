@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { adminFetch } from "../lib/adminFetch";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "../components/Button";
@@ -18,6 +18,9 @@ import LoaderIcon from "../../public/svgs/loader";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Header } from "./Header";
+import EditIcon from "../../public/svgs/edit";
+import ChordPalette from "../components/ChordPalette";
+import { chordsInSong } from "../lib/chords";
 
 export const Song = () => {
   const params = useParams();
@@ -91,6 +94,16 @@ export const Song = () => {
     return () => clearInterval(interval);
   }, [autoScroll, scrollSpeed, song]);
 
+  const songChords = useMemo(() => chordsInSong(song?.lyrics), [song]);
+
+  // Tapping a word adds a new chord to it.
+  const handleWordClick = (lineIndex, wordIndex) => {
+    if (editingChord) return;
+    const count = song.lyrics[lineIndex][wordIndex].chords.length;
+    setEditingChord({ lineIndex, wordIndex, chordIndex: count });
+    setChordValue("");
+  };
+
   const handleChordClick = (lineIndex, wordIndex, chordIndex, currentChord) => {
     setEditingChord({ lineIndex, wordIndex, chordIndex });
     setChordValue(currentChord);
@@ -101,6 +114,7 @@ export const Song = () => {
   };
 
   const handleKeyDown = (e) => {
+    if (e.key === "Enter") handleSaveChord();
     if (e.key === "Escape") {
       setEditingChord(null);
       setChordValue("");
@@ -112,7 +126,10 @@ export const Song = () => {
       if (
         !event.target.closest(".flying input") &&
         !event.target.closest(".flying .small") &&
-        !event.target.closest(".chord span")
+        !event.target.closest(".chord span") &&
+        !event.target.closest(".word") &&
+        !event.target.closest(".chord-palette") &&
+        !event.target.closest(".ant-modal-root")
       ) {
         setEditingChord(null);
         setChordValue("");
@@ -128,7 +145,7 @@ export const Song = () => {
     };
   }, [editingChord]);
 
-  const handleSaveChord = async () => {
+  const handleSaveChord = async (value = chordValue) => {
     if (!editingChord) {
       toast.error("No chord selected for editing!", {
         position: "top-center",
@@ -137,23 +154,26 @@ export const Song = () => {
       return;
     }
 
-    if (!chordValue.trim()) {
-      toast.error("Chord value cannot be empty!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
+    const newValue = String(value).trim();
+    const isNew =
+      editingChord.chordIndex >= song.lyrics[editingChord.lineIndex][editingChord.wordIndex].chords.length;
+    if (!newValue && isNew) {
+      setEditingChord(null);
       return;
     }
 
+    // An empty value removes the chord.
     const updatedLyrics = song.lyrics.map((line, lIndex) =>
       lIndex === editingChord.lineIndex
         ? line.map((wordObj, wIndex) =>
             wIndex === editingChord.wordIndex
               ? {
                   ...wordObj,
-                  chords: wordObj.chords.map((chord, cIndex) =>
-                    cIndex === editingChord.chordIndex ? chordValue.trim() : chord
-                  ),
+                  chords: isNew
+                    ? [...wordObj.chords, newValue]
+                    : wordObj.chords
+                        .map((chord, cIndex) => (cIndex === editingChord.chordIndex ? newValue : chord))
+                        .filter(Boolean),
                 }
               : wordObj
           )
@@ -225,6 +245,9 @@ export const Song = () => {
         className="mobile-toast"
       />
       <WaveIcon className="waveButton" pos="top left" onClick={handleNavigate} icon={<BackIcon />} />
+      {song && (
+        <WaveIcon className="waveButton" pos="top right" onClick={() => navigate(`/AddSong/${song.id}`)} icon={<EditIcon />} />
+      )}
         {song && 
           <div className="song-page-container">
             <div className="song-page-header">
@@ -251,7 +274,10 @@ export const Song = () => {
                     {line.map((wordObj, wordIndex) => (
                       <span key={wordIndex} className="word-container">
                         <span className="chord">
-                          {wordObj.chords.map((chord, chordIndex) => {
+                          {[...wordObj.chords, ...(editingChord &&
+                            editingChord.lineIndex === lineIndex &&
+                            editingChord.wordIndex === wordIndex &&
+                            editingChord.chordIndex >= wordObj.chords.length ? [""] : [])].map((chord, chordIndex) => {
                             const isEditing =
                               editingChord &&
                               editingChord.lineIndex === lineIndex &&
@@ -264,8 +290,9 @@ export const Song = () => {
                                   value={chordValue}
                                   onChange={handleChordChange}
                                   onKeyDown={handleKeyDown}
+                                  autoFocus
                                 />
-                                <Button className="small" onClick={handleSaveChord}>
+                                <Button className="small" onClick={() => handleSaveChord()}>
                                   ✓
                                 </Button>
                               </span>
@@ -282,7 +309,9 @@ export const Song = () => {
                             );
                           })}
                         </span>
-                        <span className="word">{wordObj.word}</span>
+                        <span className="word" onClick={() => handleWordClick(lineIndex, wordIndex)}>
+                          {wordObj.word || "\u00a0"}
+                        </span>
                       </span>
                     ))}
                   </div>
@@ -291,6 +320,14 @@ export const Song = () => {
             </div>
           </div>
         }
+      {editingChord && (
+        <ChordPalette
+          chords={songChords}
+          selected={[chordValue]}
+          onPick={(chord) => handleSaveChord(chord)}
+          onClear={() => handleSaveChord("")}
+        />
+      )}
     </div>
   );
 };

@@ -11,7 +11,8 @@ function App() {
             <Routes>
                 <Route path="/" element={<List />} />
                 <Route path="/song/:id" element={<Song />} />
-                <Route path="/AddSong" element={<AddSong />} />
+                <Route path="/AddSong" element={<AddSong key="new" />} />
+                <Route path="/AddSong/:id" element={<AddSong key="edit" />} />
             </Routes>
         </Router>
     );
