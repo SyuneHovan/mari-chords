@@ -159,8 +159,11 @@ export function parseSongText(text = '') {
     if (chordLine) {
       const { label, chords } = chordLine;
       const next = lines[i + 1];
-      // A short line ending in ":" ("Комментарий автора:", "Կրկներգ:") is a label, not words to play over.
-      const nextIsLabel = next !== undefined && /[:։]\s*$/.test(next) && next.trim().split(/\s+/).length <= 3;
+      // A short line ending in ":" ("Комментарий автора:") or a line in brackets is not words to play over.
+      const nextIsLabel =
+        next !== undefined &&
+        ((/[:։]\s*$/.test(next) && next.trim().split(/\s+/).length <= 3) ||
+          /^\s*\(.*\)\s*$/.test(next)); // "(Мы топили снег)": backing vocals or a note
       if (!label && next !== undefined && next.trim() && !nextIsLabel && !isChordLine(next) && !hasInlineChords(next)) {
         // Put each chord on the word it stands above.
         const words = tokensWithColumns(next).map((t) => ({ word: t.text, chords: [], col: t.col }));
@@ -203,6 +206,13 @@ export function songToText(lyrics = []) {
       }
       words += word;
     });
+    // Lines the parser would not put chords on (in brackets, or a short "label:")
+    // keep their chords inline, so they survive a trip through the text box.
+    const t = words.trim();
+    if (chords.trim() && (/^\(.*\)$/.test(t) || (/[:։]$/.test(t) && t.split(/\s+/).length <= 3))) {
+      out.push(line.map(({ word = '', chords: cs = [] }) => cs.map((c) => `[${c}]`).join('') + word).join(' '));
+      continue;
+    }
     if (chords.trim()) out.push(chords.trimEnd());
     if (words.trim()) out.push(words.trimEnd());
   }
