@@ -1,236 +1,135 @@
-import React, { useState, useEffect } from "react";
-import { adminFetch } from "../lib/adminFetch";
-import { Input } from "../components/Input";
-import { Select } from "../components/Select";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import AddIcon from "../../public/svgs/add";
-import { Col, Row } from "antd";
-import { Header } from "./Header";
-import WaveIcon from "../../public/svgs/wave";
-import SongIcon from "../../public/svgs/song";
-import Paragraph from "antd/es/typography/Paragraph";
-import CategoryScroll from "../components/CategoryScroll";
-import HomeWaveIcon from "../../public/svgs/homeWave";
-import DeletePopupIcon from "../../public/svgs/deletePopup";
-import LoaderIcon from "../../public/svgs/loader";
+import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons";
 import { Loader } from "../components/Loader";
+import { readRecent, useFavourites } from "../hooks/useLocal";
+
+const norm = (s = "") => s.toLocaleLowerCase();
 
 export const List = () => {
-  const [filter, setFilter] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [author, setAuthor] = useState([]);
-  const [filteredSongs, setFilteredSongs] = useState([]);
-  const [allSongs, setAllSongs] = useState([]);
-  const navigate = useNavigate();
-
-  const handleNavigate = () => {
-    navigate("/AddSong");
-  };
-
-  const fetchSongs = async () => {
-    try {
-      const response = await fetch("/api/songs");
-      if (!response.ok) {
-        throw new Error("Failed to fetch songs");
-      }
-      const songsData = await response.json();
-      setAllSongs(songsData);
-      setFilteredSongs(songsData);
-      setAuthor([
-        { value: "", label: "All" },
-        ...[...new Set(songsData.map((song) => song.author))].map((author) => ({
-          value: author,
-          label: author,
-        })),
-      ]);
-    } catch (error) {
-      console.error("Error fetching songs:", error);
-      toast.error("Error fetching songs: " + error.message, {
-        position: "top-center",
-        autoClose: 3000,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [songs, setSongs] = useState(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(() => sessionStorage.getItem("kitar-filter") || "");
+  const [favs, toggleFav] = useFavourites();
 
   useEffect(() => {
-    fetchSongs();
+    fetch("/api/songs")
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
+        setSongs(data);
+      })
+      .catch((error) => {
+        setSongs([]);
+        toast.error("Երգերը չբեռնուեցին․ " + error.message);
+      });
   }, []);
 
+  useEffect(() => sessionStorage.setItem("kitar-filter", filter), [filter]);
+
+  // Filters: favourites, then kinds (arm, rus, pop…), then authors.
+  const chips = useMemo(() => {
+    const list = songs || [];
+    const kinds = [...new Set(list.map((s) => s.category).filter(Boolean))];
+    const authors = [...new Set(list.map((s) => s.author).filter(Boolean))];
+    return [
+      ...kinds.map((k) => ({ id: "c:" + k, label: k })),
+      ...authors.map((a) => ({ id: "a:" + a, label: a })),
+    ];
+  }, [songs]);
+
+  const shown = useMemo(() => {
+    const q = norm(query.trim());
+    return (songs || []).filter((s) => {
+      if (filter === "fav" && !favs.includes(s.id)) return false;
+      if (filter.startsWith("c:") && s.category !== filter.slice(2)) return false;
+      if (filter.startsWith("a:") && s.author !== filter.slice(2)) return false;
+      return !q || norm(`${s.name} ${s.author || ""}`).includes(q);
+    });
+  }, [songs, query, filter, favs]);
+
+  // The song page steps through the songs in this order (◀ ▶).
   useEffect(() => {
-    const filtered = allSongs.filter(
-      (song) =>
-        song.name.toLowerCase().includes(filter.toLowerCase()) &&
-        (selectedCategory === "" || song.author === selectedCategory)
-    );
-    setFilteredSongs(filtered);
-  }, [filter, selectedCategory, allSongs]);
+    if (songs) sessionStorage.setItem("kitar-order", JSON.stringify(shown.map((s) => s.id)));
+  }, [songs, shown]);
 
-  // State for swipe handling
-  const [touchStartX, setTouchStartX] = useState(null);
-  const [touchMoveX, setTouchMoveX] = useState(null);
-  const [swipeOffset, setSwipeOffset] = useState({});
-  const [showConfirm, setShowConfirm] = useState(null);
+  const recent = useMemo(() => {
+    if (!songs) return [];
+    const byId = new Map(songs.map((s) => [s.id, s]));
+    return readRecent().map((r) => byId.get(r.id)).filter(Boolean).slice(0, 4);
+  }, [songs]);
 
-  const handleTouchStart = (e, id) => {
-    setTouchStartX(e.touches[0].clientX);
-    setSwipeOffset((prev) => ({ ...prev, [id]: 0 }));
-  };
-
-  const handleTouchMove = (e, id) => {
-    if (touchStartX !== null) {
-      const currentX = e.touches[0].clientX;
-      const deltaX = currentX - touchStartX;
-      if (deltaX > 0) {
-        setTouchMoveX(currentX);
-        setSwipeOffset((prev) => ({
-          ...prev,
-          [id]: Math.min(deltaX, 100),
-        }));
-      }
-    }
-  };
-
-  const handleTouchEnd = (e, id) => {
-    const offset = swipeOffset[id] || 0;
-    if (offset >= 100) {
-      setShowConfirm(id);
-    } else {
-      setSwipeOffset((prev) => ({ ...prev, [id]: 0 }));
-    }
-    setTouchStartX(null);
-    setTouchMoveX(null);
-  };
-
-  const confirmDelete = async (song) => {
-    const { id } = song;
-
-    try {
-      const SERVER_URL = window.location.origin;
-      const response = await adminFetch(`${SERVER_URL}/api/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error("Failed to delete the song", response.status, errorData);
-        throw new Error(errorData.error || "Failed to delete the song");
-      }
-
-      const data = await response.json();
-      console.log("Success deleting the song:", data.message);
-      toast.success(data.message, {
-        position: "top-center",
-        autoClose: 2000,
-      });
-
-      await fetchSongs();
-    } catch (error) {
-      console.error("Error deleting the song:", error);
-      toast.error("Error deleting song: " + error.message, {
-        position: "top-center",
-        autoClose: 3000,
-      });
-    } finally {
-      setShowConfirm(null);
-      setSwipeOffset((prev) => ({ ...prev, [id]: 0 }));
-    }
-  };
-
-  const cancelDelete = () => {
-    setShowConfirm(null);
-    Object.keys(swipeOffset).forEach((id) =>
-      setSwipeOffset((prev) => ({ ...prev, [id]: 0 }))
-    );
-  };
+  const pick = (id) => setFilter(filter === id ? "" : id);
 
   return (
-    <>
-      {loading && <Loader/>}
-      <HomeWaveIcon className={"home-bg-wave"} />
-      <div className="list-filter">
-        <Input
-          placeholder="Փնտրել ըստ անունի..."
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <CategoryScroll
-          options={author}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-        />
-      </div>
+    <div className="screen list-screen">
+      <svg className="list-blob" viewBox="0 0 390 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M60 0H390V150C330 170 300 110 230 95C150 78 120 40 60 0Z" />
+      </svg>
 
-      <Row className="list" justify={"space-between"}>
-        <Col>
-          <ul>
-            {!loading && 
-              filteredSongs.map((song) => (
-                <Link to={`/song/${song.id}`} key={song.id}>
-                  <li
-                    style={{
-                      transform: `translateX(${swipeOffset[song.name] || 0}px)`,
-                      transition: touchMoveX ? "none" : "transform 0.3s ease-out",
-                    }}
-                    onTouchStart={(e) => handleTouchStart(e, song.name)}
-                    onTouchMove={(e) => handleTouchMove(e, song.name)}
-                    onTouchEnd={(e) => handleTouchEnd(e, song.name)}
-                    onTouchCancel={(e) => handleTouchEnd(e, song.name)}
-                  >
-                    <Row className="song" justify={"start"}>
-                      <Col>
-                        <SongIcon className="song-list-icon" />
-                      </Col>
-                      <Col className="songInfoBox">
-                        <Paragraph className="songInfo songTitle">
-                          {song.name}
-                        </Paragraph>
-                        <Paragraph className="songInfo">{song.author}</Paragraph>
-                      </Col>
-                    </Row>
-                  </li>
-                </Link>
-              ))
-            }
-          </ul>
-        </Col>
-      </Row>
+      <header className="list-head">
+        <div className="list-title">
+          <h1>կիթառյօք°</h1>
+          {songs && <span>{songs.length} երգ</span>}
+        </div>
+        <label className="search">
+          <SearchIcon />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Երգ կամ հեղինակ…" aria-label="Որոնել" />
+          {query && <button className="search-clear" onClick={() => setQuery("")} aria-label="Մաքրել">×</button>}
+        </label>
+        <div className="chips">
+          <button className={`chip ${filter === "" ? "on" : ""}`} onClick={() => setFilter("")}>Բոլորը</button>
+          <button className={`chip chip-dark ${filter === "fav" ? "on" : ""}`} onClick={() => pick("fav")}>
+            <HeartIcon on size={14} /> Սիրելի
+          </button>
+          {chips.map((c) => (
+            <button key={c.id} className={`chip ${filter === c.id ? "on" : ""}`} onClick={() => pick(c.id)}>{c.label}</button>
+          ))}
+        </div>
+      </header>
 
-      <WaveIcon
-        className="waveButton"
-        pos="bottom left"
-        onClick={handleNavigate}
-        icon={<AddIcon />}
-      />
-
-      {showConfirm && (
-        <>
-          <div className="popup-back"></div>
-          <div className="popup">
-            <DeletePopupIcon />
-            <p>
-              Հաստա՞տ ուզում ես ջնջել <span className="tc-terracotta">{showConfirm}</span> երգը
-            </p>
-            <div className="button-group">
-              <button
-                className="small"
-                onClick={() => {
-                  const song = allSongs.find((s) => s.name === showConfirm);
-                  if (song) confirmDelete(song);
-                }}
-              >
-                Այո
-              </button>
-              <button className="small bg-terracotta" onClick={cancelDelete}>
-                Ոչ
-              </button>
-            </div>
+      {recent.length > 0 && !query && !filter && (
+        <section className="recent">
+          <p className="caps">Վերջերս բացուած</p>
+          <div className="recent-row">
+            {recent.map((s) => (
+              <Link key={s.id} to={`/song/${s.id}`} className="recent-card">
+                <b>{s.name}</b>
+                <span>{[s.key, s.author].filter(Boolean).join(" · ")}</span>
+              </Link>
+            ))}
           </div>
-        </>
+        </section>
       )}
-    </>
+
+      {!songs && <Loader />}
+      {songs && shown.length === 0 && (
+        <p className="empty">{filter === "fav" ? "Սիրելի երգեր դեռ չկան․ սեղմիր սրտիկին" : "Այդպիսի երգ չգտնուեց"}</p>
+      )}
+
+      <ul className="songs">
+        {shown.map((s, i) => (
+          <li key={s.id} style={{ "--i": Math.min(i, 10) }}>
+            <Link to={`/song/${s.id}`} className="song-row">
+              <SongThumb />
+              <span className="song-text">
+                <span className="song-name">{s.name}</span>
+                <span className="song-author">{s.author}</span>
+              </span>
+              {s.key && <span className="key">{s.key}</span>}
+            </Link>
+            <button className="heart" onClick={() => toggleFav(s.id)} aria-label={favs.includes(s.id) ? "Հանել սիրելիներից" : "Սիրելի"} aria-pressed={favs.includes(s.id)}>
+              <HeartIcon on={favs.includes(s.id)} />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <svg className="corner-wave" viewBox="0 0 220 150" aria-hidden="true">
+        <path d="M0 0C45 -1 130 4 205 82C220 98 220 120 222 150H0Z" />
+      </svg>
+      <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>
+    </div>
   );
 };

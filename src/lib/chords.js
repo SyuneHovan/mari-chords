@@ -115,3 +115,64 @@ export function chordsInSong(lyrics = []) {
   (lyrics || []).forEach((line) => (line || []).forEach((w) => (w.chords || []).forEach((c) => seen.add(c))));
   return [...seen];
 }
+
+// Transposing by semitones. Keeps the way the chord was written (# or b).
+const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const COMMON = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
+const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, H: 11 };
+const NOTE = /^([A-H])(#|b)?/;
+
+export function noteIndex(note) {
+  const m = NOTE.exec(note || '');
+  if (!m) return null;
+  return (BASE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+}
+
+function shiftNote(note, steps) {
+  const m = NOTE.exec(note);
+  if (!m) return note;
+  const n = (noteIndex(note) + steps + 120) % 12;
+  const table = m[2] === '#' ? SHARP : m[2] === 'b' ? FLAT : COMMON;
+  return table[n] + note.slice(m[0].length);
+}
+
+export function transposeChord(chord, steps) {
+  if (!steps || !chord || !NOTE.test(chord.replace(/^\(/, ''))) return chord;
+  const open = chord.startsWith('(') ? '(' : '';
+  const body = open ? chord.slice(1) : chord;
+  const slash = body.indexOf('/');
+  if (slash > 0 && NOTE.test(body.slice(slash + 1))) {
+    return open + shiftNote(body.slice(0, slash), steps) + '/' + shiftNote(body.slice(slash + 1), steps);
+  }
+  return open + shiftNote(body, steps);
+}
+
+export function firstChord(lyrics = []) {
+  for (const line of lyrics || []) for (const w of line || []) if (w.chords?.length) return w.chords[0];
+  return '';
+}
+
+// A chord split into parts, for the chord keyboard.
+export function splitChord(chord = '') {
+  const m = /^([A-H])([#b]?)(.*?)(?:\/([A-H][#b]?))?$/.exec(chord);
+  if (!m) return null;
+  let rest = m[3];
+  const take = (re) => {
+    const found = re.test(rest);
+    rest = rest.replace(re, '');
+    return found;
+  };
+  const minor = take(/^m(?!aj)/);
+  const maj7 = take(/maj7/);
+  const seven = !maj7 && take(/7/);
+  const sus4 = take(/sus4/);
+  return { root: m[1], acc: m[2], minor, maj7, seven, sus4, extra: rest, bass: m[4] || '' };
+}
+
+export function joinChord(p) {
+  return (
+    p.root + p.acc + (p.minor ? 'm' : '') + (p.maj7 ? 'maj7' : p.seven ? '7' : '') + (p.sus4 ? 'sus4' : '') +
+    (p.extra || '') + (p.bass ? '/' + p.bass : '')
+  );
+}

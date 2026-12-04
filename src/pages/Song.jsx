@@ -1,333 +1,204 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { adminFetch } from "../lib/adminFetch";
-import { useNavigate, useParams } from "react-router-dom";
-import { Button } from "../components/Button";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Col, InputNumber, Row } from "antd";
-import ScrollIcon from "../../public/svgs/scroll";
-import StopIcon from "../../public/svgs/stop";
-import { Input } from "../components/Input";
-import SongViewIcon from "../../public/svgs/songView";
-import WaveIcon from "../../public/svgs/wave";
-import Link from "antd/es/typography/Link";
-import BackIcon from "../../public/svgs/back";
-import BgWaveIcon from "../../public/svgs/bgWave";
-import PlayIcon from "../../public/svgs/play";
-import PauseIcon from "../../public/svgs/pause";
-import LoaderIcon from "../../public/svgs/loader";
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { Header } from "./Header";
-import EditIcon from "../../public/svgs/edit";
-import ChordPalette from "../components/ChordPalette";
-import { chordsInSong } from "../lib/chords";
+import { ChordDiagram } from "../components/ChordDiagram";
+import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SongThumb } from "../components/icons";
+import { Loader } from "../components/Loader";
+import { useBack } from "../hooks/useBack";
+import { rememberRecent, useFavourites, useLocal } from "../hooks/useLocal";
+import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
+
+const SIZES = [15, 17, 19, 21, 24, 27];
+const fmt = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 export const Song = () => {
-  const params = useParams();
-  const { id } = params;
-  const [song, setSong] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [autoScroll, setAutoScroll] = useState(false);
-  const [scrollSpeed, setScrollSpeed] = useState(1);
-  const [editingChord, setEditingChord] = useState(null);
-  const [chordValue, setChordValue] = useState("");
+  const { id } = useParams();
+  return <SongPage key={id} id={id} />;
+};
+
+function SongPage({ id }) {
   const navigate = useNavigate();
-
-  const handleNavigate = () => {
-    console.log("Navigating back");
-    navigate(-1);
-  };
-
-  const fetchSong = async (songId) => {
-    if (!songId) {
-      toast.error("Song ID is missing!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(`/api/songs/${songId}`);
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to fetch song");
-      }
-      const data = await response.json();
-      setSong(data);
-    } catch (error) {
-      console.error("Error fetching song:", error);
-      toast.error("Error fetching song: " + error.message, {
-        position: "top-center",
-        autoClose: 3000,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const goBack = useBack();
+  const [song, setSong] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [steps, setSteps] = useLocal(`kitar-key-${id}`, 0);
+  const [size, setSize] = useLocal("kitar-size", 2);
+  const [speed, setSpeed] = useLocal("kitar-speed", 4);
+  const [playing, setPlaying] = useState(false);
+  const [diagram, setDiagram] = useState(null);
+  const [favs, toggleFav] = useFavourites();
 
   useEffect(() => {
-    console.log("useParams:", params);
-    console.log("id:", id);
-    if (id) {
-      fetchSong(id);
-    } else {
-      toast.error("Invalid song ID!", {
-        position: "top-center",
-        autoClose: 3000,
+    fetch(`/api/songs/${id}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
+        setSong(data);
+        rememberRecent({ id: data.id, name: data.name, author: data.author });
+        document.title = `${data.name} · կիթառյօք°`;
+      })
+      .catch((error) => {
+        setFailed(true);
+        toast.error("Երգը չբեռնուեց․ " + error.message);
       });
-      setLoading(false);
-    }
-  }, [id, params]);
-
-  useEffect(() => {
-    let interval;
-    if (autoScroll && song) {
-      interval = setInterval(() => {
-        document.getElementById("scrollRoll").scrollBy({
-          top: Math.max(1, scrollSpeed / 2),
-          behavior: "smooth",
-        });
-      }, Math.max(10, 100 / (scrollSpeed / 5) / scrollSpeed));
-    }
-    return () => clearInterval(interval);
-  }, [autoScroll, scrollSpeed, song]);
-
-  const songChords = useMemo(() => chordsInSong(song?.lyrics), [song]);
-
-  // Tapping a word adds a new chord to it.
-  const handleWordClick = (lineIndex, wordIndex) => {
-    if (editingChord) return;
-    const count = song.lyrics[lineIndex][wordIndex].chords.length;
-    setEditingChord({ lineIndex, wordIndex, chordIndex: count });
-    setChordValue("");
-  };
-
-  const handleChordClick = (lineIndex, wordIndex, chordIndex, currentChord) => {
-    setEditingChord({ lineIndex, wordIndex, chordIndex });
-    setChordValue(currentChord);
-  };
-
-  const handleChordChange = (e) => {
-    setChordValue(e.target.value);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") handleSaveChord();
-    if (e.key === "Escape") {
-      setEditingChord(null);
-      setChordValue("");
-    }
-  };
-
-  useEffect(() => {
-    const handleOutsideClick = (event) => {
-      if (
-        !event.target.closest(".flying input") &&
-        !event.target.closest(".flying .small") &&
-        !event.target.closest(".chord span") &&
-        !event.target.closest(".word") &&
-        !event.target.closest(".chord-palette") &&
-        !event.target.closest(".ant-modal-root")
-      ) {
-        setEditingChord(null);
-        setChordValue("");
-      }
-    };
-
-    if (editingChord) {
-      document.addEventListener("click", handleOutsideClick);
-    }
-
     return () => {
-      document.removeEventListener("click", handleOutsideClick);
+      document.title = "կիթառյօք°";
     };
-  }, [editingChord]);
+  }, [id]);
 
-  const handleSaveChord = async (value = chordValue) => {
-    if (!editingChord) {
-      toast.error("No chord selected for editing!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-
-    const newValue = String(value).trim();
-    const isNew =
-      editingChord.chordIndex >= song.lyrics[editingChord.lineIndex][editingChord.wordIndex].chords.length;
-    if (!newValue && isNew) {
-      setEditingChord(null);
-      return;
-    }
-
-    // An empty value removes the chord.
-    const updatedLyrics = song.lyrics.map((line, lIndex) =>
-      lIndex === editingChord.lineIndex
-        ? line.map((wordObj, wIndex) =>
-            wIndex === editingChord.wordIndex
-              ? {
-                  ...wordObj,
-                  chords: isNew
-                    ? [...wordObj.chords, newValue]
-                    : wordObj.chords
-                        .map((chord, cIndex) => (cIndex === editingChord.chordIndex ? newValue : chord))
-                        .filter(Boolean),
-                }
-              : wordObj
-          )
-        : line
-    );
-
-    const updatedSong = {
-      id: song.id,
-      name: song.name,
-      author: song.author,
-      category: song.category,
-      lyrics: updatedLyrics,
-    };
-
-    const SERVER_URL = window.location.origin;
-
+  // Previous and next song, in the order the list showed them.
+  const [order, setOrder] = useState(() => {
     try {
-      console.log("Saving chord, sending request to:", `${SERVER_URL}/api/save`);
-      console.log("Request payload:", JSON.stringify(updatedSong));
-
-      const response = await adminFetch(`${SERVER_URL}/api/save`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updatedSong),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error("Server error response:", errorData);
-        throw new Error(errorData.error || `Failed to save chord (HTTP ${response.status})`);
-      }
-
-      const data = await response.json();
-      console.log("Success saving chord:", data.message);
-      toast.success("Chord saved successfully!", {
-        position: "top-center",
-        autoClose: 2000,
-      });
-
-      setSong(updatedSong);
-      setEditingChord(null);
-      setChordValue("");
-    } catch (error) {
-      console.error("Error saving chord:", error.message);
-      toast.error(`Error saving chord: ${error.message}`, {
-        position: "top-center",
-        autoClose: 3000,
-      });
+      return JSON.parse(sessionStorage.getItem("kitar-order")) || [];
+    } catch {
+      return [];
     }
-  };
+  });
+  useEffect(() => {
+    if (order.length) return;
+    fetch("/api/songs").then((r) => r.json()).then((list) => setOrder(list.map((s) => s.id))).catch(() => {});
+  }, [order.length]);
+  const at = order.findIndex((x) => String(x) === String(id));
+  const prevId = at > 0 ? order[at - 1] : null;
+  const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
+  const go = (to) => to != null && navigate(`/song/${to}`, { replace: true });
+
+  // Auto-scroll: moves the page down a little every frame and keeps the screen on.
+  const carry = useRef(0);
+  useEffect(() => {
+    if (!playing) return;
+    let frame;
+    let lock;
+    navigator.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    let last = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(now - last, 100) / 1000;
+      last = now;
+      carry.current += dt * (4 + speed * 6);
+      const px = Math.floor(carry.current);
+      if (px) {
+        carry.current -= px;
+        window.scrollBy(0, px);
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) setPlaying(false);
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      lock?.release().catch(() => {});
+    };
+  }, [playing, speed]);
+
+  const chords = useMemo(() => chordsInSong(song?.lyrics), [song]);
+  const shift = (d) => setSteps((s) => ((s + d + 17) % 12) - 5); // −5…+6
+  const t = (c) => transposeChord(c, steps);
+  const fav = song && favs.includes(song.id);
 
   return (
-    <div>
-      {loading && <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
-        <LoaderIcon style={{ width: "50px", height: "50px" }} />
-      </div>}
-      <Header />
-      <ToastContainer
-        position="top-center"
-        autoClose={3000}
-        hideProgressBar
-        newestOnTop
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="colored"
-        className="mobile-toast"
-      />
-      <WaveIcon className="waveButton" pos="top left" onClick={handleNavigate} icon={<BackIcon />} />
-      {song && (
-        <WaveIcon className="waveButton" pos="top right" onClick={() => navigate(`/AddSong/${song.id}`)} icon={<EditIcon />} />
-      )}
-        {song && 
-          <div className="song-page-container">
-            <div className="song-page-header">
-              <SongViewIcon />
-              <h3>{song.name}</h3>
-              <h4>{song.author}</h4>
-              <Button onClick={() => setAutoScroll(!autoScroll)} className={"playButton"}>
-                {autoScroll ? <PauseIcon /> : <PlayIcon />}
-              </Button>
-              <InputNumber
-                type="number"
-                style={{ width: "100px" }}
-                defaultValue={1}
-                min={1}
-                max={99}
-                onChange={(num) => setScrollSpeed(num)}
-              />
-            </div>
-            <div className="lyricsCont">
-              <BgWaveIcon className={"bg-wave"} />
-              <div className="lyrics" id="scrollRoll">
-                {song.lyrics.map((line, lineIndex) => (
-                  <div key={lineIndex} className="line">
-                    {line.map((wordObj, wordIndex) => (
-                      <span key={wordIndex} className="word-container">
-                        <span className="chord">
-                          {[...wordObj.chords, ...(editingChord &&
-                            editingChord.lineIndex === lineIndex &&
-                            editingChord.wordIndex === wordIndex &&
-                            editingChord.chordIndex >= wordObj.chords.length ? [""] : [])].map((chord, chordIndex) => {
-                            const isEditing =
-                              editingChord &&
-                              editingChord.lineIndex === lineIndex &&
-                              editingChord.wordIndex === wordIndex &&
-                              editingChord.chordIndex === chordIndex;
+    <div className="screen song-screen" style={{ "--lyrics-size": `${SIZES[size] || 19}px` }}>
+      <svg className="song-wave" viewBox="0 0 390 200" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0H390V150C320 190 250 140 180 150C110 160 60 200 0 170Z" />
+      </svg>
 
-                            return isEditing ? (
-                              <span key={chordIndex} className="flying">
-                                <Input
-                                  value={chordValue}
-                                  onChange={handleChordChange}
-                                  onKeyDown={handleKeyDown}
-                                  autoFocus
-                                />
-                                <Button className="small" onClick={() => handleSaveChord()}>
-                                  ✓
-                                </Button>
-                              </span>
-                            ) : (
-                              <span
-                                key={chordIndex}
-                                onClick={() =>
-                                  handleChordClick(lineIndex, wordIndex, chordIndex, chord)
-                                }
-                                style={{ cursor: "pointer", marginRight: "5px" }}
-                              >
-                                {chord}
-                              </span>
-                            );
-                          })}
-                        </span>
-                        <span className="word" onClick={() => handleWordClick(lineIndex, wordIndex)}>
-                          {wordObj.word || "\u00a0"}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                ))}
+      <div className="top-bar">
+        <button className="icon-btn" onClick={goBack} aria-label="Ետ"><BackIcon /></button>
+        {song && (
+          <div className="top-actions">
+            <button className="icon-btn" onClick={() => toggleFav(song.id)} aria-label="Սիրելի" aria-pressed={fav}>
+              <HeartIcon on={fav} />
+            </button>
+            <Link className="icon-btn" to={`/AddSong/${song.id}`} aria-label="Խմբագրել"><EditIcon /></Link>
+          </div>
+        )}
+      </div>
+
+      {!song && !failed && <Loader />}
+      {failed && (
+        <p className="empty">
+          Երգը չգտնուեց․ <Link to="/">բոլոր երգերը</Link>
+        </p>
+      )}
+
+      {song && (
+        <>
+          <div className="song-card">
+            <SongThumb size={46} />
+            <div className="song-card-text">
+              <h1>{song.name}</h1>
+              <p>{song.author}</p>
+            </div>
+            {firstChord(song.lyrics) && <span className="key key-strong">{t(firstChord(song.lyrics))}</span>}
+          </div>
+
+          {chords.length > 0 && (
+            <div className="chord-chips">
+              {chords.map((c) => (
+                <button key={c} className={`chord-chip ${diagram === c ? "on" : ""}`} onClick={() => setDiagram(diagram === c ? null : c)}>
+                  {t(c)}
+                </button>
+              ))}
+              {!diagram && <span className="chips-hint">սեղմիր՝ մատների դիրք</span>}
+            </div>
+          )}
+          {diagram && (
+            <div className="diagram-box" onClick={() => setDiagram(null)}>
+              <b>{t(diagram)}</b>
+              <ChordDiagram chord={t(diagram)} />
+            </div>
+          )}
+
+          <div className="lyrics">
+            {song.lyrics.map((line, l) => {
+              if (!line.length) return <div key={l} className="lyrics-gap" />;
+              const hasChords = line.some((w) => w.chords.length);
+              return (
+                <div key={l} className="lyrics-line">
+                  {line.map((w, i) => (
+                    <span key={i} className="lw">
+                      {hasChords && <b className="lw-chords">{w.chords.map(t).join(" ")}</b>}
+                      <span>{w.word || " "}</span>
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="player">
+            <svg className="player-wave" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 30V14C70 -4 120 26 200 14C280 2 330 0 390 12V30Z" />
+            </svg>
+            <div className="player-body">
+              <div className="player-row">
+                <button className="icon-btn" disabled={prevId == null} onClick={() => go(prevId)} aria-label="Նախորդ երգ"><PrevIcon /></button>
+                <button className={`play ${playing ? "on" : ""}`} onClick={() => setPlaying(!playing)} aria-label={playing ? "Կանգնեցնել" : "Ինքնաթերթում"}>
+                  {playing ? <PauseIcon /> : <PlayIcon />}
+                </button>
+                <label className="speed">
+                  <span>Արագութիւն · {speed}</span>
+                  <input type="range" min="1" max="10" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
+                </label>
+                <button className="icon-btn" disabled={nextId == null} onClick={() => go(nextId)} aria-label="Յաջորդ երգ"><NextIcon /></button>
+              </div>
+              <div className="player-row">
+                <div className="stepper">
+                  <button onClick={() => shift(-1)} aria-label="Կէս տոն ցած">−</button>
+                  <button className="stepper-mid" onClick={() => setSteps(0)} title="Վերադարձնել">
+                    Տոն<b className={steps ? "changed" : ""}>{fmt(steps)}</b>
+                  </button>
+                  <button onClick={() => shift(1)} aria-label="Կէս տոն վեր">+</button>
+                </div>
+                <div className="stepper">
+                  <button className="aa-small" disabled={size <= 0} onClick={() => setSize(size - 1)} aria-label="Փոքր տառ">Ա</button>
+                  <span className="stepper-mid">Տառ</span>
+                  <button className="aa-big" disabled={size >= SIZES.length - 1} onClick={() => setSize(size + 1)} aria-label="Մեծ տառ">Ա</button>
+                </div>
               </div>
             </div>
           </div>
-        }
-      {editingChord && (
-        <ChordPalette
-          chords={songChords}
-          selected={[chordValue]}
-          onPick={(chord) => handleSaveChord(chord)}
-          onClear={() => handleSaveChord("")}
-        />
+        </>
       )}
     </div>
   );
-};
+}

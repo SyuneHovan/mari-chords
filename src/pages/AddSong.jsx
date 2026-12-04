@@ -1,466 +1,355 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { adminFetch } from "../lib/adminFetch";
-import { Header } from "./Header";
-import WaveIcon from "../../public/svgs/wave";
-import BackIcon from "../../public/svgs/back";
 import { useNavigate, useParams } from "react-router-dom";
-import ChordPalette from "../components/ChordPalette";
-import { chordsInSong, parseSongText, songToText } from "../lib/chords";
-import TextArea from "antd/es/input/TextArea";
-import NextDownIcon from "../../public/svgs/nextDown";
-import DoneIcon from "../../public/svgs/done";
-import { Button, Col, Modal, Row } from "antd";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { Input, Modal } from "antd";
+import { toast } from "react-toastify";
+import { BackIcon } from "../components/icons";
+import { Loader } from "../components/Loader";
+import { useBack } from "../hooks/useBack";
+import { adminFetch } from "../lib/adminFetch";
+import { chordsInSong, isChord, joinChord, parseSongText, songToText, splitChord } from "../lib/chords";
+
+const ROOTS = ["C", "D", "E", "F", "G", "A", "B"];
+const MODS = ["#", "b", "m", "7", "maj7", "sus4", "/"];
+
+const EXAMPLE = `Am            C
+They say home is where the heart is
+
+կամ՝  [Am]They say [C]home is…`;
+
+async function readJson(res) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`${data.error || "Սխալ"} (${res.status})`);
+  return data;
+}
 
 export const AddSong = () => {
-  const [lyrics, setLyrics] = useState("");
-  const [parsedLines, setParsedLines] = useState([]);
-  const [category, setCategory] = useState("");
-  const [name, setName] = useState("");
-  const [author, setAuthor] = useState("");
-  const [activeWord, setActiveWord] = useState(null);
-  
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [jsonInput, setJsonInput] = useState(`[
-    { // song 1
-      "name": "Home",
-      "author": "Passenger",
-      "category": "pop",
-      "lyrics": [
-        [ // line 1
-          {"word": "They","chords": ["Am","C"]},
-          {"word": "say","chords": ["C"]},
-          {"word": "home","chords": []},
-          ...  // next word & it's chords
-        ],
-        ...  // line 2
-      ]
-    },
-    ... // song 2
-  ]`);
-  
-  const navigate = useNavigate();
   const { id } = useParams();
   const editing = Boolean(id);
+  const navigate = useNavigate();
+  const goBack = useBack();
 
-  // Editing an existing song: load it into the form.
+  const [loaded, setLoaded] = useState(!editing);
+  const [name, setName] = useState("");
+  const [author, setAuthor] = useState("");
+  const [category, setCategory] = useState("");
+  const [mode, setMode] = useState(editing ? "chords" : "text");
+  const [text, setText] = useState("");
+  const [lines, setLines] = useState([]);
+  const [active, setActive] = useState(null); // { l, i, c }: word and which of its chords
+  const [slash, setSlash] = useState(false); // next note goes after "/"
+  const [all, setAll] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [newKind, setNewKind] = useState(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [json, setJson] = useState("");
+
   useEffect(() => {
-    if (!id) return;
+    fetch("/api/songs").then((r) => r.json()).then((d) => Array.isArray(d) && setAll(d)).catch(() => {});
+    if (!editing) return;
     fetch(`/api/songs/${id}`)
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(`${data.error || "Error"} (${res.status})`);
-        setName(data.name || "");
-        setAuthor(data.author || "");
-        setCategory(data.category || "");
-        setParsedLines(data.lyrics || []);
+      .then(readJson)
+      .then((s) => {
+        setName(s.name || "");
+        setAuthor(s.author || "");
+        setCategory(s.category || "");
+        setLines(s.lyrics || []);
+        setLoaded(true);
       })
-      .catch((error) =>
-        toast.error("Error loading song: " + error.message, { position: "top-center", autoClose: 3000 })
-      );
-  }, [id]);
+      .catch((e) => toast.error("Երգը չբեռնուեց․ " + e.message));
+  }, [id, editing]);
 
-  const songChords = useMemo(() => chordsInSong(parsedLines), [parsedLines]);
+  const authors = useMemo(() => [...new Set(all.map((s) => s.author).filter(Boolean))], [all]);
+  const kinds = useMemo(() => {
+    const k = [...new Set(all.map((s) => s.category).filter(Boolean))];
+    return category && !k.includes(category) ? [...k, category] : k;
+  }, [all, category]);
+  const songChords = useMemo(() => chordsInSong(lines).filter(isChord), [lines]);
 
-  const handleNavigate = () => {
-    navigate(-1);
+  const switchMode = (next) => {
+    if (next === mode) return;
+    if (next === "chords") setLines(parseSongText(text));
+    else setText(songToText(lines));
+    setActive(null);
+    setMode(next);
   };
 
-  const handleLyricsSubmit = () => {
-    if (!lyrics.trim()) {
-      toast.error("Lyrics cannot be empty!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-    // Text pasted with chords (above the words or in [brackets]) keeps them.
-    const lines = parseSongText(lyrics);
-    if (lines.length === 0 || lines.every(line => line.length === 0)) {
-      toast.error("No valid words found in lyrics!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-    setParsedLines(lines);
-    setLyrics(""); // Clear the input field after parsing
-  };
+  // ── Chord keyboard ──────────────────────────────────────────
+  const word = active ? lines[active.l]?.[active.i] : null;
+  const current = word ? word.chords[active.c] || "" : "";
 
-  const setWordChords = (lineIndex, wordIndex, chords) => {
-    setParsedLines((lines) =>
-      lines.map((line, l) =>
-        l !== lineIndex ? line : line.map((w, i) => (i !== wordIndex ? w : { ...w, chords }))
+  const setCurrent = (value) => {
+    if (!active) return;
+    setLines((ls) =>
+      ls.map((line, l) =>
+        l !== active.l ? line : line.map((w, i) => {
+          if (i !== active.i) return w;
+          const chords = [...w.chords];
+          if (value) chords[active.c] = value;
+          else chords.splice(active.c, 1);
+          return { ...w, chords };
+        })
       )
     );
+    if (!value) setActive((a) => ({ ...a, c: Math.max(0, a.c - 1) }));
   };
 
-  const handleChordChange = (lineIndex, wordIndex, chords) => {
-    setWordChords(lineIndex, wordIndex, chords.split(",").map(c => c.trim()).filter(Boolean));
+  const pressRoot = (root) => {
+    const p = splitChord(current);
+    if (p && slash) {
+      setCurrent(joinChord({ ...p, bass: root }));
+      setSlash(false);
+    } else if (p) setCurrent(joinChord({ ...p, root, acc: "" }));
+    else setCurrent(root);
   };
 
-  // Tapping a chord in the palette adds it to the chosen word, or removes it if it is there.
-  const toggleChord = (chord) => {
-    if (!activeWord) return;
-    const current = parsedLines[activeWord.lineIndex][activeWord.wordIndex].chords;
-    setWordChords(
-      activeWord.lineIndex,
-      activeWord.wordIndex,
-      current.includes(chord) ? current.filter((c) => c !== chord) : [...current, chord]
-    );
+  const pressMod = (mod) => {
+    const p = splitChord(current);
+    if (!p) return;
+    if (mod === "/") {
+      if (p.bass) setCurrent(joinChord({ ...p, bass: "" }));
+      else setSlash(!slash);
+      return;
+    }
+    if (mod === "#" || mod === "b") {
+      if (p.bass) {
+        const acc = p.bass.slice(1) === mod ? "" : mod;
+        return setCurrent(joinChord({ ...p, bass: p.bass[0] + acc }));
+      }
+      return setCurrent(joinChord({ ...p, acc: p.acc === mod ? "" : mod }));
+    }
+    if (mod === "m") return setCurrent(joinChord({ ...p, minor: !p.minor }));
+    if (mod === "7") return setCurrent(joinChord({ ...p, seven: !p.seven, maj7: false }));
+    if (mod === "maj7") return setCurrent(joinChord({ ...p, maj7: !p.maj7, seven: false }));
+    if (mod === "sus4") return setCurrent(joinChord({ ...p, sus4: !p.sus4 }));
   };
 
-  // Back from the word view to plain text, to change the words themselves.
-  const handleEditText = () => {
-    setLyrics(songToText(parsedLines));
-    setParsedLines([]);
-    setActiveWord(null);
+  const modOn = (mod) => {
+    const p = splitChord(current);
+    if (!p) return false;
+    if (mod === "#" || mod === "b") return p.acc === mod || p.bass.slice(1) === mod;
+    if (mod === "/") return slash || Boolean(p.bass);
+    return { m: p.minor, 7: p.seven, maj7: p.maj7, sus4: p.sus4 }[mod];
   };
 
-  const handleDelete = () => {
+  const choose = (l, i) => {
+    setSlash(false);
+    setActive(active?.l === l && active?.i === i ? null : { l, i, c: 0 });
+  };
+
+  // ── Save and delete ─────────────────────────────────────────
+  const save = async () => {
+    const lyrics = mode === "text" ? parseSongText(text) : lines;
+    if (!name.trim()) return toast.error("Գրիր երգի անունը");
+    if (!lyrics.some((l) => l.length)) return toast.error("Գրիր երգի բառերը");
+    setBusy(true);
+    try {
+      const res = await adminFetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(editing ? { id: Number(id) } : {}), name, author, category, lyrics }),
+      });
+      const data = await readJson(res);
+      toast.success("Պահպանուեց");
+      navigate(`/song/${data.song.id}`, { replace: true });
+    } catch (e) {
+      if (e.message !== "Չեղարկուեց") toast.error("Չպահպանուեց․ " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = () =>
     Modal.confirm({
       title: `Ջնջե՞լ «${name}» երգը`,
       className: "modal-addascode",
       icon: null,
-      okText: "Այո",
+      okText: "Ջնջել",
       cancelText: "Ոչ",
       onOk: async () => {
         try {
-          const response = await adminFetch(`/api/delete`, {
+          const res = await adminFetch("/api/delete", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: Number(id) }),
           });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(`${data.error || "Error"} (${response.status})`);
+          await readJson(res);
+          toast.success("Ջնջուեց");
           navigate("/", { replace: true });
-        } catch (error) {
-          toast.error("Error deleting song: " + error.message, { position: "top-center", autoClose: 3000 });
+        } catch (e) {
+          if (e.message !== "Չեղարկուեց") toast.error("Չջնջուեց․ " + e.message);
         }
       },
     });
-  };
-  
-  const handleSaveSong = async () => {
-    // Validate inputs
-    if (!name.trim()) {
-      toast.error("Song title is required!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-    if (!author.trim()) {
-      toast.error("Author is required!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-    if (parsedLines.length === 0) {
-      toast.error("Lyrics are required!", {
-        position: "top-center",
-        autoClose: 3000,
-      });
-      return;
-    }
-  
-    const songData = {
-      ...(editing ? { id: Number(id) } : {}),
-      name,
-      author,
-      category: category || "uncategorized", // Default category if empty
-      lyrics: parsedLines,
-    };
-  
-    console.log("Sending payload to /api/save:", JSON.stringify(songData, null, 2));
-  
-    const SERVER_URL = window.location.origin;
-  
+
+  // Several songs at once, as JSON.
+  const importJson = async () => {
+    let songs;
     try {
-      const response = await adminFetch(`${SERVER_URL}/api/save`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(songData), // Send song data directly
-      });
-  
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error("Save error response:", errorData);
-        throw new Error(`${errorData.error || "Failed to save the song"} (${response.status})`);
+      const raw = json.trim();
+      songs = JSON.parse(raw.startsWith("[") ? raw : `[${raw}]`);
+    } catch {
+      return toast.error("JSON-ը սխալ է");
+    }
+    const bad = songs.find((s) => !s?.name || !Array.isArray(s.lyrics));
+    if (bad) return toast.error(`«${bad?.name || "?"}» երգի name կամ lyrics դաշտը սխալ է`);
+    try {
+      for (const s of songs) {
+        const res = await adminFetch("/api/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: s.name, author: s.author, category: s.category, lyrics: s.lyrics }),
+        });
+        await readJson(res);
       }
-  
-      const data = await response.json();
-      toast.success(data.message, {
-        position: "top-center",
-        autoClose: 2000,
-      });
-      setName("");
-      setAuthor("");
-      setParsedLines([]);
-      if (editing) navigate(`/song/${id}`, { replace: true });
-      else navigate("/");
-    } catch (error) {
-      console.error("Error saving song:", error);
-      toast.error("Error saving song: " + error.message, {
-        position: "top-center",
-        autoClose: 3000,
-      });
+      toast.success(`Աւելացուեց ${songs.length} երգ`);
+      setJsonOpen(false);
+      navigate("/");
+    } catch (e) {
+      toast.error("Չաւելացուեց․ " + e.message);
     }
   };
 
-  const handleOpenModal = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    console.log("Opening modal, setting isModalVisible to true");
-    setIsModalVisible(true);
-  };
-  
   return (
-    <>
-      <Header/>
-      <ToastContainer
-        position="top-center"
-        autoClose={3000}
-        hideProgressBar
-        newestOnTop
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="colored"
-        className="mobile-toast"
-      />
-
-      <WaveIcon className="waveButton" waveClassName="toTop" pos="top left" onClick={handleNavigate} icon={<BackIcon/>}/>
-      <div className="add-song">
-        {editing ? (
-          <Button className="small bg-terracotta" id="addAsCodeBtn" onClick={handleDelete} type="button">
-            Ջնջել երգը
-          </Button>
-        ) : (
-          <Button
-            className="small bg-terracotta"
-            id="addAsCodeBtn"
-            onClick={handleOpenModal}
-            type="button"
-          >
-            {"Աւելացնել կոդով {}"}
-          </Button>
-        )}
-  
-        {/* Metadata Inputs */}
-        <div>
-          <input
-            className="filled"
-            type="text"
-            value={name}
-            placeholder="վերնագիր"
-            onChange={e => setName(e.target.value)}
-          />
-          <br />
-          <br />
-          <input
-            className="filled"
-            type="text"
-            value={author}
-            placeholder="հեղինակ"
-            onChange={e => setAuthor(e.target.value)}
-          />
-        </div>
-        <br />
-        <br />
-  
-        {/* Lyrics Input */}
-        {parsedLines.length === 0 && <div>
-          <TextArea
-            className="filled"
-            value={lyrics}
-            onChange={e => setLyrics(e.target.value)}
-            placeholder="լրացրու երգի բառերը կամ տեղադրիր երգը ակորդներով..."
-            rows={10}
-          />
-          <p className="hint">
-            Կարող ես պատճէնել երգը ակորդների կայքից՝ ակորդները բառերի վերեւի տողում, կամ գրել [Am] բառից առաջ։
-          </p>
-          <br />
-          <button onClick={handleLyricsSubmit} className="small">
-            Կցել ակորդներ
-          </button>
-        </div>}
-  
-        {/* Parsed Lyrics for Chord Assignment */}
-        {parsedLines.length > 0 && (
-          <>
-            <div className="parsed-lyrics">
-              {parsedLines.map((line, lineIndex) => (
-                <div key={lineIndex} className="add-line">
-                  {line.map((wordObj, wordIndex) => (
-                    <span
-                      key={wordIndex}
-                      className={`add-word-box ${activeWord?.lineIndex === lineIndex && activeWord?.wordIndex === wordIndex ? "active" : ""}`}
-                      onClick={e => {
-                        e.stopPropagation();
-                        setActiveWord({ lineIndex, wordIndex });
-                      }}
-                    >
-                      {wordObj.chords.length > 0 && 
-                      (activeWord?.lineIndex !== lineIndex || activeWord?.wordIndex !== wordIndex) && (
-                        <span className="add-chord">{wordObj.chords.join(", ")}</span>
-                      )}
-                      <span className="add-word">{wordObj.word}</span>
-                      {activeWord?.lineIndex === lineIndex &&
-                        activeWord?.wordIndex === wordIndex && (
-                          <input
-                            className="add-chord-input"
-                            type="text"
-                            value={wordObj.chords.join(",")}
-                            onChange={e =>
-                              handleChordChange(lineIndex, wordIndex, e.target.value)
-                            }
-                          />
-                        )}
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            <div className="button-row">
-              <button className="small" onClick={handleEditText}>
-                Փոխել բառերը
-              </button>
-              <button className="small bg-terracotta" onClick={handleSaveSong}>
-                Պահպանել
-              </button>
-            </div>
-
-            {activeWord && parsedLines[activeWord.lineIndex]?.[activeWord.wordIndex] && (
-              <ChordPalette
-                chords={songChords}
-                selected={parsedLines[activeWord.lineIndex][activeWord.wordIndex].chords}
-                onPick={toggleChord}
-                onClear={() => setWordChords(activeWord.lineIndex, activeWord.wordIndex, [])}
-                onDone={() => setActiveWord(null)}
-              />
-            )}
-          </>
-        )}
+    <div className={`screen edit-screen ${active ? "with-keys" : ""}`}>
+      <svg className="edit-wave" viewBox="0 0 220 120" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0H222C200 40 170 70 130 88C80 110 40 116 0 120Z" />
+      </svg>
+      <div className="top-bar">
+        <button className="icon-btn" onClick={goBack} aria-label="Ետ"><BackIcon /></button>
+        <button className="save-btn" onClick={save} disabled={busy || !loaded}>
+          {busy ? "Պահպանուում է…" : "Պահպանել"}
+        </button>
       </div>
 
+      {!loaded ? <Loader /> : (
+        <div className="edit-body">
+          <label className="field-label">Անուն
+            <input className="filled" value={name} onChange={(e) => setName(e.target.value)} placeholder="երգի անունը" />
+          </label>
+          <label className="field-label">Հեղինակ
+            <input className="filled" list="authors" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="ո՞վ է երգում" />
+          </label>
+          <datalist id="authors">{authors.map((a) => <option key={a} value={a} />)}</datalist>
+
+          <div className="kinds">
+            <span className="caps">Տեսակ</span>
+            {kinds.map((k) => (
+              <button key={k} className={`chip ${category === k ? "on" : ""}`} onClick={() => setCategory(category === k ? "" : k)}>{k}</button>
+            ))}
+            {newKind === null ? (
+              <button className="chip chip-dashed" onClick={() => setNewKind("")} aria-label="Նոր տեսակ">+</button>
+            ) : (
+              <input
+                className="kind-input"
+                autoFocus
+                value={newKind}
+                placeholder="նոր"
+                onChange={(e) => setNewKind(e.target.value)}
+                onBlur={() => setNewKind(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newKind.trim()) {
+                    setCategory(newKind.trim());
+                    setNewKind(null);
+                  }
+                  if (e.key === "Escape") setNewKind(null);
+                }}
+              />
+            )}
+          </div>
+
+          <div className="segmented" role="tablist">
+            <button role="tab" aria-selected={mode === "text"} className={mode === "text" ? "on" : ""} onClick={() => switchMode("text")}>Տեքստ</button>
+            <button role="tab" aria-selected={mode === "chords"} className={mode === "chords" ? "on" : ""} onClick={() => switchMode("chords")}>Ակորդներ</button>
+          </div>
+
+          {mode === "text" ? (
+            <>
+              <textarea className="filled lyrics-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} rows={14} spellCheck={false} />
+              <p className="hint">
+                Պատճէնիր երգը ակորդների կայքից՝ ակորդները բառերի վերեւի տողում, կամ գրիր [Am] բառից առաջ։
+                Յետոյ «Ակորդներ»-ում կը տեսնես, թէ ինչպէս են նստել, եւ կ'ուղղես։
+              </p>
+              {!editing && <button className="link-btn" onClick={() => setJsonOpen(true)}>Աւելացնել մի քանի երգ JSON-ով</button>}
+            </>
+          ) : (
+            <div className="edit-lyrics">
+              {lines.length === 0 && <p className="hint">Դեռ բառեր չկան․ գրիր կամ տեղադրիր դրանք «Տեքստ»-ում։</p>}
+              {lines.map((line, l) =>
+                line.length === 0 ? <div key={l} className="lyrics-gap" /> : (
+                  <div key={l} className="lyrics-line">
+                    {line.map((w, i) => (
+                      <button key={i} className={`lw lw-edit ${active?.l === l && active?.i === i ? "on" : ""}`} onClick={() => choose(l, i)}>
+                        <b className="lw-chords">
+                          {w.chords.map((c, k) => <span key={k} className={isChord(c) ? "" : "bad"}>{c}</span>)}
+                        </b>
+                        <span className="lw-word">{w.word || " "}</span>
+                      </button>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
+          )}
+
+          {editing && <button className="link-btn danger" onClick={remove}>Ջնջել երգը</button>}
+        </div>
+      )}
+
+      {active && word && (
+        <div className="keys" role="group" aria-label="Ակորդ">
+          <div className="keys-head">
+            <span className="keys-word">
+              «{word.word || "…"}»՝
+              {word.chords.map((c, k) => (
+                <button key={k} className={`keys-chord ${k === active.c ? "on" : ""} ${isChord(c) ? "" : "bad"}`} onClick={() => setActive({ ...active, c: k })}>{c}</button>
+              ))}
+              {active.c >= word.chords.length && <span className="keys-chord on empty">…</span>}
+              {word.chords.length > 0 && active.c < word.chords.length && (
+                <button className="keys-chord add" onClick={() => setActive({ ...active, c: word.chords.length })} aria-label="Եւս մէկ ակորդ">+</button>
+              )}
+            </span>
+            <span className="keys-actions">
+              <button className="chip chip-terracotta" disabled={!current} onClick={() => setCurrent("")}>ջնջել</button>
+              <button className="chip chip-sage" onClick={() => setActive(null)} aria-label="Պատրաստ է">✓</button>
+            </span>
+          </div>
+          {songChords.length > 0 && (
+            <div className="keys-row keys-used">
+              <span>երգում</span>
+              {songChords.map((c) => (
+                <button key={c} className={`chip ${c === current ? "hot" : ""}`} onClick={() => setCurrent(c)}>{c}</button>
+              ))}
+            </div>
+          )}
+          <div className="keys-grid">
+            {ROOTS.map((r) => (
+              <button key={r} className={splitChord(current)?.root === r ? "on" : ""} onClick={() => pressRoot(r)}>{r}</button>
+            ))}
+          </div>
+          <div className="keys-grid">
+            {MODS.map((m) => (
+              <button key={m} className={modOn(m) ? "on" : ""} disabled={!current} onClick={() => pressMod(m)}>{m}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Modal
-        title="Add Songs via JSON"
-        open={isModalVisible}
+        title="Մի քանի երգ JSON-ով"
+        open={jsonOpen}
         className="modal-addascode"
-        onCancel={() => {
-          console.log("Closing modal, setting isModalVisible to false");
-          setIsModalVisible(false);
-        }}
-        onOk={async () => {
-          try {
-            let input = jsonInput.trim();
-            if (!input) {
-              toast.error("JSON input cannot be empty!", {
-                position: "top-center",
-                autoClose: 3000,
-              });
-              return;
-            }
-
-            let songs;
-            try {
-              // Attempt to parse the input as JSON
-              songs = JSON.parse(input);
-            } catch (parseError) {
-              // If parsing fails, try wrapping as an array
-              if (!input.startsWith("[") && !input.endsWith("]")) {
-                input = `[${input}]`;
-                try {
-                  songs = JSON.parse(input);
-                } catch (secondParseError) {
-                  throw new Error("Invalid JSON format");
-                }
-              } else {
-                throw new Error("Invalid JSON format");
-              }
-            }
-
-            // Ensure songs is an array
-            if (!Array.isArray(songs)) {
-              songs = [songs]; // Wrap single object in an array
-            }
-
-            // Validate that songs array is not empty
-            if (songs.length === 0) {
-              toast.error("No valid songs found in JSON!", {
-                position: "top-center",
-                autoClose: 3000,
-              });
-              return;
-            }
-
-            // Process each song
-            for (const song of songs) {
-              // Validate song object structure
-              if (!song.name || !song.author || !song.category || !Array.isArray(song.lyrics)) {
-                toast.error(`Invalid song structure for "${song.name || 'unknown song'}"`, {
-                  position: "top-center",
-                  autoClose: 3000,
-                });
-                return;
-              }
-
-              const response = await adminFetch(`${window.location.origin}/api/save`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ song })
-              });
-
-              if (!response.ok) {
-                throw new Error(`Failed to save song: ${song.name}`);
-              }
-            }
-
-            toast.success("Songs added successfully!", {
-              position: "top-center",
-              autoClose: 2000,
-            });
-            setIsModalVisible(false);
-            setJsonInput("");
-            navigate("/");
-          } catch (error) {
-            toast.error("Error: " + error.message, {
-              position: "top-center",
-              autoClose: 3000,
-            });
-          }
-        }}
+        okText="Աւելացնել"
+        cancelText="Չեղարկել"
+        onCancel={() => setJsonOpen(false)}
+        onOk={importJson}
       >
-        <TextArea
+        <Input.TextArea
           rows={10}
-          value={jsonInput}
-          onChange={(e) => setJsonInput(e.target.value)}
-          placeholder={`[
-  { // song 1
-    "name": "Home",
-    "author": "Passenger",
-    "category": "pop",
-    "lyrics": [
-      [ // line 1
-        {"word": "They","chords": ["Am","C"]},
-        {"word": "say","chords": ["C"]},
-        {"word": "home","chords": []},
-        ...  // next word & it's chords
-      ],
-      ...  // line 2
-    ]
-  },
-  ... // song 2
-]`}
+          value={json}
+          onChange={(e) => setJson(e.target.value)}
+          placeholder={'[{ "name": "Home", "author": "Passenger", "category": "pop",\n   "lyrics": [[{ "word": "They", "chords": ["Am"] }]] }]'}
         />
       </Modal>
-    </>
+    </div>
   );
 };
