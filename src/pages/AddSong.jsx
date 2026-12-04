@@ -4,6 +4,7 @@ import { Input, Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon } from "../components/icons";
 import { Loader } from "../components/Loader";
+import { AiChat } from "../components/AiChat";
 import { LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { adminFetch } from "../lib/adminFetch";
@@ -277,6 +278,21 @@ export const AddSong = () => {
 
       {!loaded ? <Loader /> : (
         <div className="edit-body">
+          <AiChat
+            known={{ categories: kinds, authors }}
+            getForm={() => ({ name, author, categories: cats, text: mode === "text" ? text : songToText(lines) })}
+            onSong={(r) => {
+              if (r.name) setName(r.name);
+              if (r.author) setAuthor(r.author);
+              if (Array.isArray(r.categories)) setCats(splitCats(r.categories.join(",")));
+              const lyrics = parseSongText(r.text || "");
+              setLines(lyrics);
+              setText(songToText(lyrics));
+              setActive(null);
+              setMode("chords");
+            }}
+          />
+
           <label className="field-label">Անուն
             <input className="filled" value={name} onChange={(e) => setName(e.target.value)} placeholder="երգի անունը" />
           </label>

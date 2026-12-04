@@ -26,6 +26,12 @@ Hosted on Vercel; every push deploys (`vercel.json`). Environment variables on V
 | `POSTGRES_URL` | the Neon database |
 | `MARI_ADMIN_KEY` | admin password for saving and deleting songs |
 | `TELEGRAM_BOT_TOKEN` | the Telegram bot's token, from @BotFather |
+| `ANTHROPIC_API_KEY` | key for the song assistant (Claude), from platform.claude.com |
+
+## Song assistant
+On the song form, the assistant takes a song pasted in any shape (a chords site, a chat post) or a
+request for a change, and fills the form; nothing is saved until Save. It uses Claude (`api/ai.js`) and,
+like saving, needs the admin password.
 
 ## Telegram bot
 Posts with chords in the Կիթառյօք group become songs on the site. The group's forum topic

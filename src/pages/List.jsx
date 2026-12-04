@@ -41,7 +41,9 @@ export const List = () => {
       });
   }, []);
 
-  useEffect(() => sessionStorage.setItem("kitar-filters", JSON.stringify(filters)), [filters]);
+  useEffect(() => {
+    sessionStorage.setItem("kitar-filters", JSON.stringify(filters));
+  }, [filters]);
 
   // Kinds (language) and favourites narrow the list first; the author row shows
   // only the authors left, with how many songs each has.

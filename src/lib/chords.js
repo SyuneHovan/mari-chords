@@ -128,7 +128,12 @@ function foldInlineChords(line, words) {
 // A line of words. In Armenian or Russian lines a chord written between the words
 // ("Էս գիշեր Am աշնան գիշեր Dm") belongs to the word after it.
 function wordLine(line) {
-  return foldInlineChords(line, line.trim().split(/\s+/).map(inlineWord));
+  const words = foldInlineChords(line, line.trim().split(/\s+/).map(inlineWord));
+  // "[Dm] [C] [F] [Am]": chords with no words are one group, like a chord line.
+  if (words.length > 1 && words.every((w) => !w.word && w.chords.length)) {
+    return [{ word: '', chords: words.flatMap((w) => w.chords) }];
+  }
+  return words;
 }
 
 export function parseSongText(text = '') {
