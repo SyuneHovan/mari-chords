@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Modal } from "antd";
 import { toast } from "react-toastify";
 import { BackIcon, EditIcon } from "../components/icons";
@@ -14,6 +15,9 @@ export const Categories = () => {
   const [songs, setSongs] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [busy, setBusy] = useState("");
+  const [fresh, setFresh] = useState("");
+  const navigate = useNavigate();
+  const open = (c) => navigate(`/categories/${encodeURIComponent(c)}`);
 
   const load = () =>
     fetch("/api/songs")
@@ -89,9 +93,14 @@ export const Categories = () => {
       <div className="edit-body cats-page">
         <h1 className="page-title with-spiral"><Spiral width={14} />Կատեգորիաներ</h1>
         <p className="hint">
-          Փոխիր անունը ու սեղմիր ✓։ Եթէ գրես մէկ այլ կատեգորիայի անուն, երկուսը կը միանան։
-          Հանելիս երգերը մնում են, միայն կատեգորիան է հանուում։
+          Սեղմիր քանակին, որ ընտրես, թէ որ երգերն են այդ կատեգորիայից։ Փոխիր անունը ու սեղմիր ✓։
+          Եթէ գրես մէկ այլ կատեգորիայի անուն, երկուսը կը միանան։ Հանելիս երգերը մնում են։
         </p>
+
+        <form className="new-cat" onSubmit={(e) => { e.preventDefault(); if (fresh.trim()) open(fresh.trim()); }}>
+          <input className="filled" value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder="Նոր կատեգորիա…" aria-label="Նոր կատեգորիա" />
+          <button className="chip chip-save" disabled={!fresh.trim()} aria-label="Ստեղծել եւ ընտրել երգերը">→</button>
+        </form>
 
         {!songs && <Loader />}
         {songs && cats.length === 0 && <p className="hint">Դեռ կատեգորիաներ չկան։ Դրանք նշւում են երգը խմբագրելիս։</p>}
@@ -111,7 +120,9 @@ export const Categories = () => {
                   onKeyDown={(e) => e.key === "Enter" && rename(c, n)}
                   disabled={busy === c}
                 />
-                <span className="cat-count">{n}</span>
+                <Link className="cat-count" to={`/categories/${encodeURIComponent(c)}`} aria-label={`«${catName(c)}»․ ընտրել երգերը`}>
+                  {n} <small>երգ ›</small>
+                </Link>
                 {dirty ? (
                   <button className="chip chip-save" onClick={() => rename(c, n)} disabled={busy === c} aria-label="Պահպանել անունը">✓</button>
                 ) : (

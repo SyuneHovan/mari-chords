@@ -7,6 +7,7 @@ import { Song } from "./pages/Song";
 import { List } from "./pages/List";
 import { AddSong } from "./pages/AddSong";
 import { Categories } from "./pages/Categories";
+import { CategorySongs } from "./pages/CategorySongs";
 
 function ScrollToTop() {
     const { pathname } = useLocation();
@@ -26,6 +27,7 @@ function App() {
                 <Route path="/AddSong" element={<AddSong key="new" />} />
                 <Route path="/AddSong/:id" element={<AddSong key="edit" />} />
                 <Route path="/categories" element={<Categories />} />
+                <Route path="/categories/:name" element={<CategorySongs />} />
                 <Route path="*" element={<List />} />
             </Routes>
             <ToastContainer
