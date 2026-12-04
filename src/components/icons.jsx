@@ -59,3 +59,11 @@ export const SongThumb = ({ size = 58 }) => (
     <path d="M25 48v6l5-3z" fill="#FEF1DE" />
   </svg>
 );
+
+// Telegram's paper plane, in the same line style.
+export const TelegramIcon = ({ size = 22, color = CREAM }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    <path d="M21.5 3.5L2.8 10.6c-.9.3-.9 1.3 0 1.6l4.7 1.6 1.8 5.6c.2.7 1.1.9 1.6.4l2.7-2.6 4.8 3.5c.6.4 1.4.1 1.6-.6L22.6 4.6c.2-.8-.5-1.4-1.1-1.1z" />
+    <path d="M7.5 13.8L18 6.8l-8.3 8.7" />
+  </svg>
+);

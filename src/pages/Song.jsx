@@ -209,10 +209,11 @@ function SongPage({ id }) {
                 <button className={`play ${playing ? "on" : ""}`} onClick={() => setPlaying(!playing)} aria-label={playing ? "Կանգնեցնել" : "Ինքնաթերթում"}>
                   {playing ? <PauseIcon /> : <PlayIcon />}
                 </button>
-                <label className="speed">
-                  <span>Արագութիւն · {speed}</span>
-                  <input type="range" min="1" max="10" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
-                </label>
+                <div className="stepper stepper-speed">
+                  <button disabled={speed <= 1} onClick={() => setSpeed(speed - 1)} aria-label="Դանդաղ">−</button>
+                  <span className="stepper-mid">Արագութիւն<b>{speed}</b></span>
+                  <button disabled={speed >= 10} onClick={() => setSpeed(speed + 1)} aria-label="Արագ">+</button>
+                </div>
                 <button className="icon-btn" disabled={nextId == null} onClick={() => go(nextId)} aria-label="Յաջորդ երգ"><NextIcon /></button>
               </div>
               <div className="player-row">

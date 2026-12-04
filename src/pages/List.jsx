@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { HeartIcon, PlusIcon, SearchIcon, SongThumb } from "../components/icons";
+import { HeartIcon, PlusIcon, SearchIcon, SongThumb, TelegramIcon } from "../components/icons";
+import { TELEGRAM_GROUP } from "../lib/links";
 import { Loader } from "../components/Loader";
 import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useFavourites } from "../hooks/useLocal";
@@ -92,6 +93,9 @@ export const List = () => {
             <h1 className="logo">Կիթառյօք<span className="logo-deg"><span className="sr">°</span><Spiral color="#242424" width={16} /></span></h1>
             <p className="tagline">երգեր եւ ակորդներ{songs ? ` · ${songs.length}` : ""}</p>
           </div>
+          <a className="tg-button" href={TELEGRAM_GROUP} target="_blank" rel="noopener noreferrer" aria-label="Կիթառյօք° խումբը Telegram-ում">
+            <TelegramIcon />
+          </a>
         </div>
         <label className="search">
           <SearchIcon />
@@ -160,6 +164,18 @@ export const List = () => {
           </li>
         ))}
       </ul>
+
+      {songs && (
+        <a className="tg-card" href={TELEGRAM_GROUP} target="_blank" rel="noopener noreferrer">
+          <Spiral className="tg-card-spiral" width={10} />
+          <span className="tg-card-icon"><TelegramIcon size={26} /></span>
+          <span className="tg-card-text">
+            <b>Կիթառյօք° խումբը Telegram-ում</b>
+            <small>Նոր երգեր, ակորդներ, հարցեր եւ հանդիպումներ։ Խմբում գրուած երգերը յայտնուում են այստեղ։</small>
+          </span>
+          <span className="tg-card-go">Միանալ ›</span>
+        </a>
+      )}
 
       <svg className="corner-wave" viewBox="0 0 566 373" aria-hidden="true">
         <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5V390H0V1Z" />
