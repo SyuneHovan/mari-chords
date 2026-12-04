@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { ChordDiagram } from "../components/ChordDiagram";
-import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SongThumb } from "../components/icons";
+import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon } from "../components/icons";
 import { Loader } from "../components/Loader";
-import { LeafBranch, Petals, Spiral } from "../components/ornaments";
+import { LeafBranch, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
 import { useFavourites, useLocal } from "../hooks/useLocal";
 import { catName, splitCats } from "../lib/categories";
@@ -123,18 +123,19 @@ function SongPage({ id }) {
 
       {song && (
         <>
+          {/* The name takes the whole width; author, categories and key sit below it. */}
           <div className="song-card">
-            <Petals className="card-petals" />
             <Spiral className="card-spiral" color="#B46E4C" width={14} />
-            <SongThumb size={46} />
-            <div className="song-card-text">
-              <h1>{song.name}</h1>
-              <p>{song.author}</p>
-              {splitCats(song.category).length > 0 && (
-                <p className="song-cats">{splitCats(song.category).map(catName).join(" · ")}</p>
-              )}
+            <h1>{song.name}</h1>
+            <div className="song-card-meta">
+              <div className="song-card-text">
+                <p>{song.author}</p>
+                {splitCats(song.category).length > 0 && (
+                  <p className="song-cats">{splitCats(song.category).map(catName).join(" · ")}</p>
+                )}
+              </div>
+              {firstChord(song.lyrics) && <span className="key key-strong" title="Տոնը">{t(firstChord(song.lyrics))}</span>}
             </div>
-            {firstChord(song.lyrics) && <span className="key key-strong">{t(firstChord(song.lyrics))}</span>}
           </div>
 
           {chords.length > 0 && (
