@@ -1,71 +1,31 @@
-import { Pool } from 'pg';
+import { cors, fail, getPool } from '../_lib/db.js';
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
+  if (cors(req, res)) return;
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  const { id } = req.query;
-
-  if (!id || isNaN(parseInt(id))) {
-    return res.status(400).json({ error: 'Valid song ID is required' });
-  }
-
-  const pool = new Pool({
-    connectionString: process.env.POSTGRES_URL,
-    ssl: { rejectUnauthorized: false },
-  });
+  const id = Number.parseInt(req.query.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Երգի id-ն սխալ է' });
 
   try {
-    const client = await pool.connect();
-    try {
-      // Fetch song details
-      const songResult = await client.query('SELECT id, name, author, category FROM songs WHERE id = $1', [id]);
-      if (songResult.rowCount === 0) {
-        return res.status(404).json({ error: 'Song not found' });
-      }
+    const db = getPool();
+    const song = await db.query('SELECT id, name, author, category FROM songs WHERE id = $1', [id]);
+    if (song.rowCount === 0) return res.status(404).json({ error: 'Երգը չգտնուեց' });
 
-      // Fetch lyrics
-      const lyricsResult = await client.query(
-        'SELECT line_index, word_index, word, chords FROM lyrics WHERE song_id = $1 ORDER BY line_index, word_index',
-        [id]
-      );
+    const words = await db.query(
+      'SELECT line_index, word, chords FROM lyrics WHERE song_id = $1 ORDER BY line_index, word_index',
+      [id]
+    );
 
-      // Format lyrics into array of arrays
-      const lyrics = [];
-      let currentLine = [];
-      let lastLineIndex = -1;
-
-      for (const row of lyricsResult.rows) {
-        if (row.line_index !== lastLineIndex) {
-          if (currentLine.length > 0) {
-            lyrics.push(currentLine);
-          }
-          currentLine = [];
-          lastLineIndex = row.line_index;
-        }
-        currentLine.push({ word: row.word || '', chords: row.chords || [] });
-      }
-      if (currentLine.length > 0) {
-        lyrics.push(currentLine);
-      }
-
-      const song = {
-        id: songResult.rows[0].id,
-        name: songResult.rows[0].name,
-        author: songResult.rows[0].author,
-        category: songResult.rows[0].category,
-        lyrics,
-      };
-
-      return res.status(200).json(song);
-    } finally {
-      client.release();
+    // Rows become lines of { word, chords }. Empty lines keep their place.
+    const lyrics = [];
+    for (const row of words.rows) {
+      while (lyrics.length <= row.line_index) lyrics.push([]);
+      lyrics[row.line_index].push({ word: row.word || '', chords: row.chords || [] });
     }
+
+    return res.status(200).json({ ...song.rows[0], lyrics });
   } catch (error) {
-    console.error('Database error:', error.message);
-    return res.status(500).json({ error: 'An error occurred while fetching the song' });
-  } finally {
-    await pool.end();
+    return fail(res, error, 'Չյաջողուեց բեռնել երգը');
   }
 }

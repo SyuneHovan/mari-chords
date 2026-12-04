@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { adminFetch } from "../lib/adminFetch";
 import { Input } from "../components/Input";
 import { Select } from "../components/Select";
 import { Link, useNavigate } from "react-router-dom";
@@ -109,7 +110,7 @@ export const List = () => {
 
     try {
       const SERVER_URL = window.location.origin;
-      const response = await fetch(`${SERVER_URL}/api/delete`, {
+      const response = await adminFetch(`${SERVER_URL}/api/delete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),

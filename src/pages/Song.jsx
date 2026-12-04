@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { adminFetch } from "../lib/adminFetch";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { toast } from "react-toastify";
@@ -173,7 +174,7 @@ export const Song = () => {
       console.log("Saving chord, sending request to:", `${SERVER_URL}/api/save`);
       console.log("Request payload:", JSON.stringify(updatedSong));
 
-      const response = await fetch(`${SERVER_URL}/api/save`, {
+      const response = await adminFetch(`${SERVER_URL}/api/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedSong),

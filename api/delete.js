@@ -1,36 +1,26 @@
-import { neon } from '@neondatabase/serverless';
+import { cors, fail, getPool, requireAdmin } from './_lib/db.js';
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
+  if (cors(req, res)) return;
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  if (!requireAdmin(req, res)) return;
 
-  const { id } = req.body;
+  const id = Number.parseInt(req.body?.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Երգի id-ն սխալ է' });
 
-  // Validate inputs
-  if (!id) {
-    console.error('Invalid input: id required');
-    return res.status(400).json({ error: 'Song ID is required' });
-  }
-
+  const client = await getPool().connect();
   try {
-    const sql = neon(process.env.POSTGRES_URL);
-
-    // Delete song by id
-    const query = 'DELETE FROM songs WHERE id = $1 RETURNING *';
-    const params = [id];
-
-    const result = await sql.query(query, params);
-
-    if (result.length === 0) {
-      console.error('Song not found:', { id });
-      return res.status(404).json({ error: 'Song not found' });
-    }
-
-    console.log('Deleted song:', result[0]);
-    return res.status(200).json({ message: 'Song deleted successfully!' });
+    await client.query('BEGIN');
+    // Remove the song's words first, in case the table has no cascade.
+    await client.query('DELETE FROM lyrics WHERE song_id = $1', [id]);
+    const deleted = await client.query('DELETE FROM songs WHERE id = $1', [id]);
+    await client.query('COMMIT');
+    if (deleted.rowCount === 0) return res.status(404).json({ error: 'Երգը չգտնուեց' });
+    return res.status(200).json({ message: 'Ջնջուեց' });
   } catch (error) {
-    console.error('Database error:', error.message);
-    return res.status(500).json({ error: 'An error occurred while deleting the song' });
+    await client.query('ROLLBACK').catch(() => {});
+    return fail(res, error, 'Չյաջողուեց ջնջել երգը');
+  } finally {
+    client.release();
   }
 }

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { adminFetch } from "../lib/adminFetch";
 import { Header } from "./Header";
 import WaveIcon from "../../public/svgs/wave";
 import BackIcon from "../../public/svgs/back";
@@ -107,7 +108,7 @@ export const AddSong = () => {
     const SERVER_URL = window.location.origin;
   
     try {
-      const response = await fetch(`${SERVER_URL}/api/save`, {
+      const response = await adminFetch(`${SERVER_URL}/api/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(songData), // Send song data directly
@@ -317,7 +318,7 @@ export const AddSong = () => {
                 return;
               }
 
-              const response = await fetch(`${window.location.origin}/api/save`, {
+              const response = await adminFetch(`${window.location.origin}/api/save`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ song })
