@@ -6,11 +6,25 @@ import { BackIcon, EditIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon 
 import { Loader } from "../components/Loader";
 import { LeafBranch, Spiral } from "../components/ornaments";
 import { useBack } from "../hooks/useBack";
+import { useAdmin } from "../hooks/useAdmin";
 import { useFavourites, useLocal } from "../hooks/useLocal";
 import { catName, splitCats } from "../lib/categories";
 import { chordsInSong, firstChord, transposeChord } from "../lib/chords";
 
 const SIZES = [15, 17, 19, 21, 24, 27];
+
+// Auto-scroll speed: 24 levels, each about 10% faster than the one before,
+// so there is always a level close to the song's pace.
+const SPEED_MAX = 24;
+const pxPerSecond = (level) => 8 * 1.1 ** (level - 1);
+function firstSpeed() {
+  // Carry over the old 1–10 setting to the level of the same pace.
+  try {
+    const old = JSON.parse(localStorage.getItem("kitar-speed"));
+    if (typeof old === "number") return Math.min(SPEED_MAX, Math.max(1, Math.round(1 + Math.log((4 + old * 6) / 8) / Math.log(1.1))));
+  } catch {}
+  return 12;
+}
 const fmt = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 export const Song = () => {
@@ -25,7 +39,8 @@ function SongPage({ id }) {
   const [failed, setFailed] = useState(false);
   const [steps, setSteps] = useLocal(`kitar-key-${id}`, 0);
   const [size, setSize] = useLocal("kitar-size", 2);
-  const [speed, setSpeed] = useLocal("kitar-speed", 4);
+  const [speed, setSpeed] = useLocal("kitar-speed-v2", firstSpeed());
+  const admin = useAdmin();
   const [folded, setFolded] = useLocal("kitar-player-folded", false); // the bottom panel tucked away
   const [playing, setPlaying] = useState(false);
   const [diagram, setDiagram] = useState(null);
@@ -71,6 +86,23 @@ function SongPage({ id }) {
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
   const go = (to) => to != null && navigate(`/song/${to}`, { replace: true });
 
+  // Space starts and stops auto-scroll instead of jumping down the page.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      if (e.type === "keydown" && !e.repeat) setPlaying((p) => !p);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey); // so a focused button is not pressed as well
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+    };
+  }, []);
+
   // Auto-scroll: moves the page down a little every frame and keeps the screen on.
   const carry = useRef(0);
   useEffect(() => {
@@ -82,7 +114,7 @@ function SongPage({ id }) {
     const tick = (now) => {
       const dt = Math.min(now - last, 100) / 1000;
       last = now;
-      carry.current += dt * (4 + speed * 6);
+      carry.current += dt * pxPerSecond(speed);
       const px = Math.floor(carry.current);
       if (px) {
         carry.current -= px;
@@ -116,7 +148,7 @@ function SongPage({ id }) {
             <button className="icon-btn" onClick={() => toggleFav(song.id)} aria-label="Սիրելի" aria-pressed={fav}>
               <HeartIcon on={fav} />
             </button>
-            <Link className="icon-btn" to={`/AddSong/${song.id}`} aria-label="Խմբագրել"><EditIcon /></Link>
+            {admin && <Link className="icon-btn" to={`/AddSong/${song.id}`} aria-label="Խմբագրել"><EditIcon /></Link>}
           </div>
         )}
       </div>
@@ -219,7 +251,7 @@ function SongPage({ id }) {
                   <div className="tuner-pill">
                     <button disabled={speed <= 1} onClick={() => setSpeed(speed - 1)} aria-label="Դանդաղ">−</button>
                     <b>{speed}</b>
-                    <button disabled={speed >= 10} onClick={() => setSpeed(speed + 1)} aria-label="Արագ">+</button>
+                    <button disabled={speed >= SPEED_MAX} onClick={() => setSpeed(speed + 1)} aria-label="Արագ">+</button>
                   </div>
                 </div>
                 <div className="tuner">

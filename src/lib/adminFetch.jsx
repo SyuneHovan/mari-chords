@@ -1,6 +1,7 @@
 // Writes (save, delete) need the admin password (MARI_ADMIN_KEY on Vercel).
 // It is asked once, kept on this device, and asked again if the server says it is wrong.
 import { Input, Modal } from 'antd';
+import { announceAdmin } from '../hooks/useAdmin';
 
 const STORAGE = 'mari-admin-key';
 
@@ -33,6 +34,7 @@ export async function adminFetch(url, options = {}) {
       key = await askKey(attempt > 0);
       if (!key) throw new Error('Չեղարկուեց');
       localStorage.setItem(STORAGE, key);
+      announceAdmin();
     }
     const res = await fetch(url, {
       ...options,
@@ -40,6 +42,7 @@ export async function adminFetch(url, options = {}) {
     });
     if (res.status !== 401) return res;
     localStorage.removeItem(STORAGE);
+    announceAdmin();
   }
   throw new Error('Սխալ գաղտնաբառ');
 }

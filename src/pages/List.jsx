@@ -6,6 +6,7 @@ import { TELEGRAM_GROUP } from "../lib/links";
 import { Loader } from "../components/Loader";
 import { GuitarLine, LeafBranch, Petals, Spiral } from "../components/ornaments";
 import { useFavourites } from "../hooks/useLocal";
+import { useAdmin } from "../hooks/useAdmin";
 import { catName, splitCats } from "../lib/categories";
 import { bySongOrder } from "../lib/order";
 
@@ -29,6 +30,7 @@ export const List = () => {
   const any = kind || fav || author;
   const set = (patch) => setFilters((f) => ({ ...f, ...patch }));
   const [favs, toggleFav] = useFavourites();
+  const admin = useAdmin();
 
   useEffect(() => {
     fetch("/api/songs")
@@ -113,7 +115,7 @@ export const List = () => {
                 {catName(k)}
               </button>
             ))}
-            <Link to="/categories" className="chip chip-dashed chip-edit" style={{ "--i": Math.min(kinds.length + 2, 10) }} aria-label="Խմբագրել կատեգորիաները">✎</Link>
+            {admin && <Link to="/categories" className="chip chip-dashed chip-edit" style={{ "--i": Math.min(kinds.length + 2, 10) }} aria-label="Խմբագրել կատեգորիաները">✎</Link>}
           </div>
           {authors.length > 0 && (
             <div className="author-filter">
@@ -181,7 +183,7 @@ export const List = () => {
         <path d="M0 1C73.7 -1 213 6.5 338 135C421 218 473 306.5 568 372.5V390H0V1Z" />
       </svg>
       <LeafBranch className="list-leaf" />
-      <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>
+      {admin && <Link to="/AddSong" className="add-button" aria-label="Նոր երգ"><PlusIcon /></Link>}
     </div>
   );
 };

@@ -8,7 +8,8 @@
   chord charts for every chord in the song; the screen stays on while scrolling
 - Add and edit songs: paste a song from a chords site (chords on the line above the words, or `[Am]` before a word),
   then fix chords word by word with the chord keyboard
-- Saving and deleting ask for the admin password (`MARI_ADMIN_KEY`)
+- Saving and deleting ask for the admin password (`MARI_ADMIN_KEY`); the edit and add buttons show only on
+  devices signed in as admin, at `/admin`
 
 ## Run it
 ```sh

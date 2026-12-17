@@ -597,3 +597,21 @@ textarea.lyrics-text { font-family: ui-monospace, Menlo, Consolas, monospace !im
 }
 .player .player-handle { top: 0; height: 22px; }
 .transport { padding-top: 8px; }
+
+// ── More room for the lyrics: a shorter top wave and a lower bottom panel ──
+.song-screen { padding-bottom: 160px; }
+.song-wave { height: 140px; }
+.song-screen .top-bar { padding-top: max(6px, env(safe-area-inset-top)); }
+.song-screen .song-card { padding: 10px 16px; gap: 6px; h1 { font-size: 17px; } }
+.song-card-meta { padding-top: 6px; }
+.chord-chips { padding-top: 18px; }
+.lyrics { padding-top: 12px; }
+.player-wave { height: 20px; }
+.player-body { padding-bottom: max(10px, env(safe-area-inset-bottom)) !important; gap: 6px !important; }
+.transport { padding-top: 0; gap: 26px; .play { width: 44px; height: 44px; } .icon-btn { width: 36px; height: 36px; } }
+.tuner { gap: 2px; }
+.tuner-name { font-size: 9px; }
+.tuner-pill { height: 34px; button { width: 30px; height: 30px; } }
+.player.folded { transform: translateY(calc(100% - 22px)); }
+.song-screen.player-folded { padding-bottom: 60px; }
+.mini-play { top: -40px; }
